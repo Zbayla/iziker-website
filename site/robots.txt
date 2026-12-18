@@ -1,0 +1,5 @@
+User-Agent: *
+Allow: /
+
+Host: https://iziker.com
+Sitemap: https://iziker.com/sitemap.xml
