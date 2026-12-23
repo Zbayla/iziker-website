@@ -264,3 +264,26 @@ footer{position:relative;z-index:5}
 .izf figcaption b { display: block; font-weight: 600; color: var(--iz-offwhite); font-size: .95rem; }
 .izf figcaption span { display: block; color: var(--iz-ash); font-size: .82rem; line-height: 1.45; margin-top: .2rem; }
 .izf-v:fullscreen { object-fit: contain; cursor: auto; }
+
+/* ---------- Hero slingshot (links to Contact) ----------
+   Physics live in site-motion.js. Without JS this is a static ball in its socket. */
+.rise:has(> .hero-switch) { position: relative; z-index: 3; }
+.hero-switch { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: grab; }
+.hero-switch.is-held { cursor: grabbing; }
+.sling { position: relative; display: block; flex: none; width: max(3rem, .84em); height: max(3rem, .84em); border-radius: 50%; background: rgba(212, 175, 55, .2); }
+.sling.is-live { background: none; }
+.sling-svg { position: absolute; left: 50%; top: 50%; overflow: visible; pointer-events: none; }
+.sling-band { fill: var(--iz-gold); fill-opacity: .2; transition: fill-opacity .3s var(--iz-ease); }
+.hero-switch:hover .sling-band, .hero-switch:focus-visible .sling-band { fill-opacity: .3; }
+.hero-switch.is-held .sling-band { fill-opacity: .36; }
+.sling-dust line { stroke: var(--iz-gold); stroke-linecap: round; }
+.sling-ball {
+  position: absolute; left: 50%; top: 50%; width: 76.3%; height: 76.3%; margin: -38.15% 0 0 -38.15%;
+  display: grid; place-items: center; border-radius: 50%; pointer-events: none;
+  background: var(--iz-gold); color: var(--iz-black); box-shadow: 0 0 0 rgba(212, 175, 55, 0);
+  transition: background-color .25s ease, box-shadow .4s var(--iz-ease);
+}
+.hero-switch:hover .sling-ball, .hero-switch:focus-visible .sling-ball { box-shadow: 0 0 28px rgba(212, 175, 55, .45); }
+.sling-arrow { width: 50%; height: 50%; transform: rotate(45deg); }
+.sling-ball.is-flying { position: fixed; left: 0; top: 0; z-index: 455; }
+.sling-ball.is-flying.is-green { background: var(--iz-on); box-shadow: 0 0 36px rgba(52, 199, 89, .7); }
