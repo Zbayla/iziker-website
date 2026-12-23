@@ -597,7 +597,15 @@ window.__izikerMotion = true;
 
     reset();
     root.classList.add("is-live");
-    setTimeout(hint, 1700);
+    // Show the hint once, shortly after the ball first scrolls into view.
+    if (window.IntersectionObserver) {
+      var seen = new IntersectionObserver(function (entries) {
+        if (!entries.some(function (e) { return e.isIntersecting; })) return;
+        seen.disconnect();
+        setTimeout(hint, 900);
+      }, { threshold: 1 });
+      seen.observe(root);
+    }
     return { fire: fire, reset: reset };
   }
 
