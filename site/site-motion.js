@@ -45,6 +45,7 @@ window.__izikerMotion = true;
     busy = false;
     ["iz-cover", "iz-fly"].forEach(function (id) { var n = document.getElementById(id); if (n) n.remove(); });
     document.querySelectorAll(".iz-blob").forEach(function (n) { n.remove(); });
+    if (sling) sling.reset();
     document.querySelectorAll("[data-project-hero]").forEach(function (h) { h.style.visibility = ""; });
     document.documentElement.classList.remove("iz-hold");
     document.body.style.overflow = "";
@@ -283,36 +284,324 @@ window.__izikerMotion = true;
     if (first) setTimeout(function () { first.focus(); }, 520);
   }
 
+  // Grow the green "on" dot from a point until it fills the screen, then open Contact.
+  function bloomTo(url, cx, cy, size) {
+    var blob = document.createElement("div");
+    blob.className = "iz-blob";
+    blob.style.left = cx + "px";
+    blob.style.top = cy + "px";
+    blob.style.width = size + "px";
+    blob.style.height = size + "px";
+    blob.style.transform = "translate(-50%, -50%) scale(1)";
+    document.body.appendChild(blob);
+    void blob.offsetWidth;
+    var scale = (Math.hypot(window.innerWidth, window.innerHeight) * 2.4) / size;
+    blob.style.transition = "transform .7s cubic-bezier(.77,0,.18,1)";
+    blob.style.transform = "translate(-50%, -50%) scale(" + scale + ")";
+    setTimeout(function () { goTo(url, "switch", { n: "Contact" }); }, 740);
+  }
+
   function goSwitch(anchor) {
     if (busy) return;
-    busy = true;
-    var toggle = anchor.querySelector(".toggle");
-    if (toggle) toggle.classList.add("is-on");
-    if (reduce) {
+    if (reduce || !sling) {
+      busy = true;
       goTo(anchor.href, "switch", { n: "Contact" });
       return;
     }
-    var knob = anchor.querySelector(".toggle i") || anchor;
-    var rect = knob.getBoundingClientRect();
-    var blob = document.createElement("div");
-    blob.className = "iz-blob";
-    var cx = rect.left + rect.width / 2;
-    var cy = rect.top + rect.height / 2;
-    blob.style.left = cx + "px";
-    blob.style.top = cy + "px";
-    blob.style.width = "28px";
-    blob.style.height = "28px";
-    blob.style.transform = "translate(-50%, -50%) scale(1)";
-    document.body.appendChild(blob);
-    setTimeout(function () {
-      var scale = (Math.hypot(window.innerWidth, window.innerHeight) * 2.4) / 28;
-      blob.style.transition = "transform .7s cubic-bezier(.77,0,.18,1)";
-      blob.style.transform = "translate(-50%, -50%) scale(" + scale + ")";
-    }, 220);
-    setTimeout(function () {
-      goTo(anchor.href, "switch", { n: "Contact" });
-    }, 980);
+    sling.fire();
   }
+
+  /* Hero slingshot. Pull the ball back and let go, or just click: it flies, bounces
+     and opens Contact. Physics adapted from "Slingshot" by Bencho
+     (https://bencho.dev/blocks/slingshot), MIT licence, copyright Lorenzo Cabra.
+     Lengths are in the block's own units, where the socket radius is 38;
+     `unit` converts them to pixels. The origin is the centre of the socket. */
+  function makeSling(anchor) {
+    var root = anchor && anchor.querySelector(".sling");
+    if (!root || reduce) return null;
+    var ball = root.querySelector(".sling-ball");
+    var arrow = root.querySelector(".sling-arrow");
+    var band = root.querySelector(".sling-band");
+    var dust = root.querySelector(".sling-dust");
+    var SOCKET = 38, BALL = 29, TAIL = 35, REACH = 118;
+    var GRAVITY = 700, BOUNCE = 0.58, SPECKS = 30;
+    var MIN_SHOT = 0.2;    // a shorter pull goes home instead of firing
+    var MAX_FLIGHT = 0.62; // seconds in the air before Contact opens
+    var unit = 1, raf = 0, last = 0, timers = [], grip = null, skipClick = false;
+    var phase, x, y, vx, vy, bx, by, bvx, bvy, aim, strain, air, hits, fired, pull, ox, oy, specks, tug;
+
+    for (var n = 0; n < SPECKS; n++) {
+      dust.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "line")).setAttribute("opacity", "0");
+    }
+
+    function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
+    function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
+    function measure() { unit = (root.offsetWidth || 76) / (SOCKET * 2); }
+
+    // The button sits near the edge of the page, so a pull stops where the ball would leave the window.
+    function inView(px, py) {
+      var rect = root.getBoundingClientRect(), pad = BALL + 5;
+      var cx = (rect.left + rect.width / 2) / unit, cy = (rect.top + rect.height / 2) / unit;
+      return {
+        x: clamp(px, Math.min(0, pad - cx), Math.max(0, document.documentElement.clientWidth / unit - cx - pad)),
+        y: clamp(py, Math.min(0, pad - cy), Math.max(0, window.innerHeight / unit - cy - pad))
+      };
+    }
+
+    function reset() {
+      timers.forEach(clearTimeout);
+      timers = [];
+      cancelAnimationFrame(raf);
+      raf = 0;
+      grip = tug = null;
+      phase = "rest";
+      x = y = vx = vy = bx = by = bvx = bvy = strain = air = hits = pull = 0;
+      fired = true;
+      aim = -Math.PI / 4;
+      specks = [];
+      anchor.classList.remove("is-held");
+      ball.classList.remove("is-flying", "is-green");
+      ball.style.cssText = "";
+      root.appendChild(ball);
+      measure();
+      draw();
+    }
+
+    // The band is the hull of two circles, socket and ball, joined by their outer tangents.
+    function hull(tx, ty) {
+      var R = SOCKET * unit, r = TAIL * unit, d = Math.hypot(tx, ty);
+      if (d <= R - r + 0.5) return "M" + -R + ",0a" + R + "," + R + " 0 1,0 " + 2 * R + ",0a" + R + "," + R + " 0 1,0 " + -2 * R + ",0Z";
+      var a = Math.atan2(ty, tx), t = Math.acos(clamp((R - r) / d, -1, 1));
+      function at(cx, cy, rad, ang) { return (cx + rad * Math.cos(ang)).toFixed(2) + "," + (cy + rad * Math.sin(ang)).toFixed(2); }
+      return "M" + at(0, 0, R, a + t) + "L" + at(tx, ty, r, a + t) + "A" + r + "," + r + " 0 0,0 " + at(tx, ty, r, a - t) +
+        "L" + at(0, 0, R, a - t) + "A" + R + "," + R + " 0 1,0 " + at(0, 0, R, a + t) + "Z";
+    }
+
+    function draw() {
+      var now = performance.now() / 1000, jx = 0, jy = 0, move;
+      if (phase === "held") {
+        jx = strain * 0.7 * Math.sin(now * 60);
+        jy = strain * 0.7 * Math.cos(now * 49);
+      }
+      if (phase === "fly") {
+        var dir = Math.atan2(vy, vx), s = clamp(Math.hypot(vx, vy) / 2400, 0, 0.22), r = ball.offsetWidth / 2;
+        move = "translate(" + (ox + x * unit - r).toFixed(2) + "px," + (oy + y * unit - r).toFixed(2) + "px) rotate(" + dir + "rad) scale(" + (1 + s) + "," + (1 - s * 0.7) + ") rotate(" + -dir + "rad)";
+      } else {
+        move = "translate(" + ((x + jx) * unit).toFixed(2) + "px," + ((y + jy) * unit).toFixed(2) + "px)";
+      }
+      ball.style.transform = move;
+      arrow.style.transform = "rotate(" + (aim + Math.PI / 2) + "rad)";
+      band.setAttribute("d", hull((bx + jx) * unit, (by + jy) * unit));
+      for (var i = 0; i < SPECKS; i++) {
+        var line = dust.children[i], p = specks[i];
+        if (!p) { line.setAttribute("opacity", "0"); continue; }
+        var v = Math.hypot(p.vx, p.vy) || 1, len = clamp(v * 0.028, 1.5, 12);
+        line.setAttribute("x1", (p.x * unit).toFixed(1));
+        line.setAttribute("y1", (p.y * unit).toFixed(1));
+        line.setAttribute("x2", ((p.x - (p.vx / v) * len) * unit).toFixed(1));
+        line.setAttribute("y2", ((p.y - (p.vy / v) * len) * unit).toFixed(1));
+        line.setAttribute("stroke-width", (p.r * unit).toFixed(2));
+        line.setAttribute("opacity", (0.75 * Math.pow(1 - p.t / p.life, 1.4)).toFixed(3));
+      }
+    }
+
+    function turn(to, amount) {
+      var d = Math.atan2(Math.sin(to - aim), Math.cos(to - aim));
+      aim += d * amount;
+    }
+
+    function puff(dir) {
+      for (var i = 0; i < Math.round(14 + pull * 14) && specks.length < SPECKS; i++) {
+        var a = dir + (Math.random() - 0.5) * 1.7, v = (150 + pull * 170) * (0.45 + Math.random() * 0.9);
+        specks.push({ x: Math.cos(dir) * SOCKET, y: Math.sin(dir) * SOCKET, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, life: 0.35 + Math.random() * 0.35, r: 1.1 + Math.random() * 0.9 });
+      }
+    }
+
+    function walls() {
+      var r = BALL;
+      var l = -ox / unit + r, rt = (document.documentElement.clientWidth - ox) / unit - r;
+      var t = -oy / unit + r, b = (window.innerHeight - oy) / unit - r;
+      if (x < l) { x = l; if (vx < 0) { vx *= -BOUNCE; hits++; } }
+      if (x > rt) { x = rt; if (vx > 0) { vx *= -BOUNCE; hits++; } }
+      if (y < t) { y = t; if (vy < 0) { vy *= -BOUNCE; hits++; } }
+      if (y > b) { y = b; if (vy > 0) { vy *= -BOUNCE; vx *= 0.9; hits++; } }
+    }
+
+    function step(dt) {
+      var alive = false;
+      if (phase === "held" || phase === "auto") {
+        if (tug) {
+          tug.t = Math.min(tug.ms, tug.t + dt * 1000);
+          var k = tug.t / tug.ms;
+          k = 1 - Math.pow(1 - k, 3);
+          x = tug.x * k;
+          y = tug.y * k;
+        }
+        bx = x; by = y; bvx = bvy = 0;
+        if (Math.hypot(x, y) > 4) turn(Math.atan2(-y, -x), 1 - Math.exp(-28 * dt));
+        alive = true;
+      } else {
+        bvx += (-900 * bx - 19.2 * bvx) * dt;
+        bvy += (-900 * by - 19.2 * bvy) * dt;
+        bx += bvx * dt;
+        by += bvy * dt;
+        if (Math.abs(bx) + Math.abs(by) + (Math.abs(bvx) + Math.abs(bvy)) * 0.01 > 0.05) alive = true;
+        else bx = by = bvx = bvy = 0;
+        if (phase === "rest") {
+          x = bx; y = by;
+          turn(-Math.PI / 4, 1 - Math.exp(-9 * dt));
+          if (Math.abs(aim + Math.PI / 4) > 0.01) alive = true;
+        }
+      }
+      var drag = Math.exp(-4 * dt);
+      specks.forEach(function (p) {
+        p.t += dt;
+        p.vx *= drag;
+        p.vy = p.vy * drag + 60 * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+      });
+      specks = specks.filter(function (p) { return p.t < p.life; });
+      if (specks.length) alive = true;
+      if (phase === "fly") {
+        alive = true;
+        vy += GRAVITY * dt;
+        x += vx * dt;
+        y += vy * dt;
+        air += dt;
+        if (!fired && x * vx + y * vy >= 0) { fired = true; puff(Math.atan2(vy, vx)); }
+        walls();
+        turn(Math.atan2(vy, vx), 1 - Math.exp(-16 * dt));
+        if (hits) ball.classList.add("is-green");
+      }
+      return alive;
+    }
+
+    function run() {
+      if (raf) return;
+      last = performance.now();
+      raf = requestAnimationFrame(function tick(now) {
+        var dt = clamp((now - last) / 1000, 0, 0.033), alive = false;
+        last = now;
+        for (var i = 0; i < 3; i++) alive = step(dt / 3) || alive;
+        draw();
+        if (phase === "fly" && fired && (hits > 1 || air > MAX_FLIGHT)) { land(); return; }
+        raf = alive ? requestAnimationFrame(tick) : 0;
+      });
+    }
+
+    function land() {
+      if (phase !== "fly") return;
+      cancelAnimationFrame(raf);
+      raf = 0;
+      phase = "done";
+      var size = ball.offsetWidth;
+      ball.style.visibility = "hidden";
+      bloomTo(anchor.href, ox + x * unit, oy + y * unit, size);
+    }
+
+    function launch() {
+      var d = Math.hypot(x, y), size = ball.offsetWidth, rect = root.getBoundingClientRect();
+      busy = true;
+      tug = null;
+      pull = clamp(d / REACH, 0, 1);
+      var power = 13 * (0.7 + 1.1 * pull * pull);
+      vx = -x * power;
+      vy = -y * power;
+      ox = rect.left + rect.width / 2;
+      oy = rect.top + rect.height / 2;
+      air = hits = strain = 0;
+      fired = false;
+      phase = "fly";
+      anchor.classList.remove("is-held");
+      // In the air the ball lives on the body, so no section can clip or cover it.
+      ball.style.width = ball.style.height = size + "px";
+      ball.style.margin = "0";
+      ball.classList.add("is-flying");
+      document.body.appendChild(ball);
+      draw();
+      run();
+      later(land, 900); // slow devices drop frames; never keep the visitor waiting
+    }
+
+    // Click, tap or Enter: the ball winds itself up and shoots.
+    function fire() {
+      if (skipClick) { skipClick = false; return; }
+      if (busy || grip) return;
+      busy = true;
+      measure();
+      phase = "auto";
+      var from = inView(-52, 78);
+      tug = { x: from.x, y: from.y, t: 0, ms: 230 };
+      run();
+      later(launch, 270);
+    }
+
+    // A small tug that shows the ball can be pulled.
+    function hint() {
+      if (phase !== "rest" || busy || raf || document.hidden) return;
+      phase = "auto";
+      tug = { x: -20, y: 14, t: 0, ms: 260 };
+      run();
+      later(function () { if (phase === "auto" && !busy) { tug = null; phase = "rest"; } }, 300);
+    }
+
+    anchor.addEventListener("dragstart", function (e) { e.preventDefault(); });
+    anchor.addEventListener("pointerenter", function (e) { if (e.pointerType === "mouse") hint(); });
+    anchor.addEventListener("pointerdown", function (e) {
+      if (busy || grip || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      measure();
+      tug = null;
+      skipClick = false;
+      phase = "held";
+      grip = { id: e.pointerId, x: e.clientX - x * unit, y: e.clientY - y * unit, sx: e.clientX, sy: e.clientY, moved: false };
+      try { anchor.setPointerCapture(e.pointerId); } catch (err) {}
+      anchor.classList.add("is-held");
+      run();
+    });
+    anchor.addEventListener("pointermove", function (e) {
+      if (!grip || e.pointerId !== grip.id) return;
+      if (Math.hypot(e.clientX - grip.sx, e.clientY - grip.sy) > 6) grip.moved = true;
+      var dx = (e.clientX - grip.x) / unit, dy = (e.clientY - grip.y) / unit;
+      var d = Math.hypot(dx, dy), far = d / REACH;
+      // Past 60% of the reach the band resists more and more.
+      var give = far <= 0.6 ? far : 0.6 + 0.4 * Math.tanh(((far - 0.6) / 0.4) * 0.7);
+      if (d > 0) { dx *= (give * REACH) / d; dy *= (give * REACH) / d; }
+      var spot = inView(dx, dy);
+      x = spot.x;
+      y = spot.y;
+      strain = clamp((give - 0.9) / 0.08, 0, 1);
+      run();
+    });
+    function drop(e) {
+      if (!grip || e.pointerId !== grip.id) return;
+      var moved = grip.moved;
+      // Measure the visitor's own drag too: the ball may have been grabbed mid-hint, already off centre.
+      var drawn = Math.min(Math.hypot(x, y), Math.hypot(e.clientX - grip.sx, e.clientY - grip.sy) / unit);
+      grip = null;
+      strain = 0;
+      anchor.classList.remove("is-held");
+      if (moved) {
+        // The browser sends a click after a drag; it must not fire a second shot.
+        skipClick = true;
+        setTimeout(function () { skipClick = false; }, 400);
+      }
+      if (moved && e.type === "pointerup" && drawn / REACH >= MIN_SHOT) { launch(); return; }
+      phase = "rest";
+      run();
+    }
+    anchor.addEventListener("pointerup", drop);
+    anchor.addEventListener("pointercancel", drop);
+    anchor.addEventListener("lostpointercapture", drop);
+    window.addEventListener("resize", function () { if (phase === "rest") { measure(); draw(); } });
+
+    reset();
+    root.classList.add("is-live");
+    setTimeout(hint, 1700);
+    return { fire: fire, reset: reset };
+  }
+
+  var sling = makeSling(document.querySelector("[data-hero-switch]"));
 
   function revealHero() {
     var hero = document.querySelector("[data-project-hero]");
@@ -906,7 +1195,7 @@ window.__izikerMotion = true;
     var s = 1 - t * 0.42;
     face.style.transform = "scale(" + s.toFixed(3) + ") translateY(" + (-t * 5).toFixed(2) + "%)";
     face.style.borderRadius = (t * 40).toFixed(1) + "px";
-    face.style.overflow = "hidden";
+    face.style.overflow = t > 0.04 ? "hidden" : "visible"; // the hero slingshot reaches past the margin
     face.style.backgroundColor = t > 0.04 ? "#141416" : "#0B0B0B";
     face.style.boxShadow = t > 0.04 ? "0 0 0 1px rgba(212,175,55," + (0.35 + t * 0.45).toFixed(2) + "), 0 36px 90px rgba(0,0,0," + (0.35 * t).toFixed(2) + ")" : "";
   }
