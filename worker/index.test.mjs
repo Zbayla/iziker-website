@@ -59,3 +59,13 @@ test('floods and oversized bodies are refused before any work', async () => {
   assert.equal((await post(good, env)).status, 429);
   assert.equal((await post(good, env, { 'content-length': '70000' })).status, 413);
 });
+
+test('videos are sent in parts when a browser asks for a part', async () => {
+  const env = { ASSETS: { fetch: async () => new Response('0123456789', { headers: { 'content-type': 'video/mp4', etag: '"a"' } }) } };
+  const get = (range, more = {}) => worker.fetch(new Request('https://iziker.com/films/a.mp4', { headers: { range, ...more } }), env);
+  for (const [range, status, where, body] of [['bytes=0-1', 206, 'bytes 0-1/10', '01'], ['bytes=7-', 206, 'bytes 7-9/10', '789'], ['bytes=-2', 206, 'bytes 8-9/10', '89'], ['bytes=5-99', 206, 'bytes 5-9/10', '56789'], ['bytes=10-', 416, 'bytes */10', '']]) {
+    const r = await get(range);
+    assert.deepEqual([r.status, r.headers.get('content-range'), await r.text()], [status, where, body]);
+  }
+  assert.equal((await get('bytes=0-1', { 'if-range': '"old"' })).status, 200);
+});
