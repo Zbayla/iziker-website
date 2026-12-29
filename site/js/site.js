@@ -105,7 +105,7 @@
   const cv = $('[data-pile]');
   if (cv) {
     const box = cv.parentElement, g = cv.getContext('2d'), word = $('.foot-word');
-    const L = ['Branding', 'Websites', 'Motion', 'Automation', 'Systems', 'Strategy', 'Content', 'Design', 'AI video', 'Logo', 'Workflows', 'iziker', '', '', '', ''];
+    const L = ['Branding', 'Websites', 'Motion', 'Automation', 'Systems', 'SEO', 'Content', 'Design', 'AI video', 'Logo', 'Workflows', 'iziker', '', '', '', ''];
     const C = [['#D4AF37', '#0B0B0B', '#F4F2EE'], ['#F4F2EE', '#0B0B0B', '#D4AF37'], ['#1D45E0', '#FFFFFF', '#C8FF2E'], ['#2E2E33', '#F4F2EE', '#D4AF37']];
     let W = 0, H = 0, R = 0, B = [], raf = 0, vis = false, hold = null, m = { x: -999, y: -999, vx: 0, vy: 0 }, still = 0, lit = 0;
     const build = () => {
