@@ -1,0 +1,25 @@
+// Cloudflare Worker behind https://iziker.com. Published by .github/workflows/deploy.yml on every merge into main.
+// "rough-grass-0efa" is the existing Worker that owns the domain: renaming it here would create a second Worker.
+{
+  "name": "rough-grass-0efa",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-11-30",
+  "assets": {
+    "directory": "./site",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  },
+  "send_email": [
+    {
+      "name": "EMAIL",
+      "destination_address": "hello@iziker.com",
+      "allowed_sender_addresses": ["noreply@iziker.com"]
+    }
+  ],
+  "routes": [
+    { "pattern": "iziker.com", "custom_domain": true },
+    { "pattern": "www.iziker.com", "custom_domain": true }
+  ],
+  "workers_dev": false
+}
