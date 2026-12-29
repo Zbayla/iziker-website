@@ -67,6 +67,13 @@
   /* automation demo */
   $$('[data-flow]').forEach((d) => d.addEventListener('click', (e) => { const b = e.target.closest('.flow-b'); if (!b) return; b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); const n = $$('.flow-b[aria-pressed=true]', d).length; $('[data-flow-out]', d).textContent = n ? `${n} of 4 steps run by themselves` : 'Everything is back on your desk'; }));
 
+  /* recordings of the websites: they play while on screen and Motion is on */
+  $$('[data-film]').forEach((f) => {
+    const v = $('video', f); let on = false; if (navigator.connection && navigator.connection.saveData) return;
+    const set = () => { if (on && moving() && !document.hidden) v.play().catch(() => {}); else { v.pause(); if (!moving()) f.classList.remove('plays'); } };
+    v.addEventListener('playing', () => f.classList.add('plays')); seen(f, (x) => { on = x; set(); }, { threshold: .3 }); addEventListener('iz:motion', set); document.addEventListener('visibilitychange', set);
+  });
+
   /* showreel */
   $$('[data-reel]').forEach((f) => {
     const v = $('video', f), p = $('[data-play]', f), s = $('[data-sound]', f); let user = false;
@@ -105,7 +112,7 @@
   const cv = $('[data-pile]');
   if (cv) {
     const box = cv.parentElement, g = cv.getContext('2d'), word = $('.foot-word');
-    const L = ['Branding', 'Websites', 'Motion', 'Automation', 'Systems', 'SEO', 'Content', 'Design', 'AI video', 'Logo', 'Workflows', 'iziker', '', '', '', ''];
+    const L = ['Branding', 'Websites', 'Motion', 'Automation', 'Systems', 'SEO', 'Replies', 'Design', 'Invoices', 'Logo', 'Reminders', 'iziker', '', '', '', ''];
     const C = [['#D4AF37', '#0B0B0B', '#F4F2EE'], ['#F4F2EE', '#0B0B0B', '#D4AF37'], ['#1D45E0', '#FFFFFF', '#C8FF2E'], ['#2E2E33', '#F4F2EE', '#D4AF37']];
     let W = 0, H = 0, R = 0, B = [], raf = 0, vis = false, hold = null, m = { x: -999, y: -999, vx: 0, vy: 0 }, still = 0, lit = 0;
     const build = () => {

@@ -6,7 +6,7 @@
   const MAP = [
     ['.core-head,.side,.intro,.contact,.lost,.case-next', 'flip'], ['.panel-branding,.case-top,.about', 'tiles'], ['.panel-websites', 'pages'],
     ['.panel-automation,.svc-dark', 'wires'], ['.panel-systems,.app', 'cells'], ['.reel', 'sound'], ['.foot', 'vortex'],
-    ['.prices,.faq,.case-txt,.about-v,.legal', 'waves'], ['.work-home,main>section.wrap', 'rails'],
+    ['.prices,.faq,.case-txt,.about-v,.legal', 'waves'], ['.folio', 'waves'], ['.strip', 'tiles'], ['main>section.wrap', 'rails'],
   ];
   // same "random" numbers on every visit
   const rnd = (n) => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
@@ -130,9 +130,12 @@
   MAP.forEach(([sel, kind]) => document.querySelectorAll(sel).forEach((el) => {
     if (done.has(el)) return; done.add(el);
     const box = document.createElement('div'), cv = document.createElement('canvas'), fg = getComputedStyle(el).color; box.className = 'bg'; box.setAttribute('aria-hidden', 'true'); box.append(cv); el.append(box); el.classList.add('has-bg');
-    all.push({ el, box, cv, g: cv.getContext('2d'), kind, w: 0, h: 0, t: 5 + rnd(all.length + 1) * 40, m: { x: -9999, y: -9999 }, fg, hi: isLight(fg) ? '#C49A22' : '#D4AF37', on: false }); see.observe(box); size.observe(cv);
+    all.push({ el, box, cv, g: cv.getContext('2d'), kind, w: 0, h: 0, t: 5 + rnd(all.length + 1) * 40, m: { x: -9999, y: -9999 }, fg, hi: el.matches('.reel') ? fg : isLight(fg) ? '#C49A22' : '#D4AF37', on: false }); see.observe(box); size.observe(cv);
   }));
-  if (matchMedia('(hover:hover) and (pointer:fine)').matches) addEventListener('pointermove', (e) => all.forEach((b) => { if (!b.on) return; const r = b.cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, inside = x > 0 && y > 0 && x < r.width && y < r.height; b.m.x = inside ? x : -9999; b.m.y = inside ? y : -9999; }), { passive: true });
+  const follow = (cx, cy) => all.forEach((b) => { if (!b.on) return; const r = b.cv.getBoundingClientRect(), x = cx - r.left, y = cy - r.top, inside = x > 0 && y > 0 && x < r.width && y < r.height; b.m.x = inside ? x : -9999; b.m.y = inside ? y : -9999; });
+  addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') follow(e.clientX, e.clientY); }, { passive: true });
+  for (const k of ['touchstart', 'touchmove']) addEventListener(k, (e) => follow(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+  for (const k of ['touchend', 'touchcancel']) addEventListener(k, () => follow(-9999, -9999), { passive: true });
   addEventListener('scroll', () => { rolled = performance.now(); }, { passive: true });
   document.addEventListener('visibilitychange', go); addEventListener('iz:motion', go);
 })();

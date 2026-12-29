@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 // changes by itself when any css/js changes, so those files can be cached for long and still update at once
-const V = createHash('sha256').update(['css/site.css', 'js/boot.js', 'js/site.js', 'js/motion.js', 'js/backgrounds.js', 'js/wall.js'].map((f) => readFileSync(new URL('../site/' + f, import.meta.url), 'utf8')).join('\0')).digest('hex').slice(0, 10);
+const V = createHash('sha256').update(['css/site.css', 'js/boot.js', 'js/site.js', 'js/motion.js', 'js/backgrounds.js', 'js/wall.js', 'js/portfolio.js', 'js/systems.js'].map((f) => readFileSync(new URL('../site/' + f, import.meta.url), 'utf8')).join('\0')).digest('hex').slice(0, 10);
 const YEAR = 2026;
 
 /* ---------- prices: [EUR, HUF]. HUF is rounded from the MNB rate of 28 Dec 2026 (365.65 Ft/€) ---------- */
@@ -17,7 +17,7 @@ const P = {
   premium: ['€4,900', '1 790 000 Ft'], premiumM: ['€399', '145 900 Ft'],
   brand: ['€490', '179 000 Ft'], brandWith: ['€390', '142 900 Ft'],
   auto: ['€290', '105 900 Ft'], system: ['€1,490', '545 000 Ft'],
-  google: ['€149', '54 900 Ft'], content: ['€290', '105 900 Ft'], design: ['€90', '32 900 Ft'], video: ['€240', '87 900 Ft'],
+  google: ['€149', '54 900 Ft'], design: ['€90', '32 900 Ft'],
   booking: ['€190', '69 900 Ft'], small: ['€90', '32 900 Ft'],
 };
 const px = (k) => `<span class="px"><b class="eur">${P[k][0]}</b><b class="huf">${P[k][1].replace(/ /g, '&nbsp;')}</b></span>`;
@@ -26,15 +26,15 @@ const curSwitch = `<div class="cur" role="group" aria-label="Currency"><button t
 /* ---------- services ---------- */
 const CORE = [
   { id: 'branding', t: 'Branding', price: 'brand', unit: 'per identity', d: 'A logo, colours, type and rules that hold together on a shop sign, a phone and an invoice.', list: ['Logo in every version and file type you need', 'Colour palette and typefaces', 'Templates for social posts, cards and documents', 'A short guide so anyone can use it correctly'] },
-  { id: 'websites', t: 'Motion websites', price: 'starter', unit: 'per website', d: 'Sites that move with a purpose: fast on a phone, clear about the offer, and hard to forget.', list: ['Design and motion made for your brand, not a template', 'Phone and desktop versions', 'One to three languages', 'Hosting, updates and care after launch'] },
   { id: 'automation', t: 'Workflow automation', price: 'auto', unit: 'per workflow', d: 'The repeat work runs by itself: replies, confirmations, reminders, invoices, reports.', list: ['We map the task with you first', 'Connected to the tools you already use', 'You get a note if a step ever fails', 'Written instructions you can hand to your team'] },
+  { id: 'websites', t: 'Motion websites', price: 'starter', unit: 'per website', d: 'Sites that move with a purpose: fast on a phone, clear about the offer, and hard to forget.', list: ['Design and motion made for your brand, not a template', 'Phone and desktop versions', 'One to three languages', 'Hosting, updates and care after launch'] },
   { id: 'systems', t: 'Systems', price: 'system', unit: 'per system', d: 'One place to run the business. We build internal apps and dashboards around how you really work.', list: ['Orders, bookings, stock or clients in one app', 'Staff accounts with their own access', 'Works in the browser on a phone, tablet or laptop', 'Built by the studio behind Restobar and Bookings'] },
 ];
 const STUDIO = [
+  { id: 'messages', t: 'Automatic messages', price: 'auto', unit: 'per workflow', d: 'Replies, confirmations and reminders that go out on time, in your words.', list: ['By email, WhatsApp or SMS', 'New requests answered within a minute', 'You can step in and answer yourself at any time'] },
+  { id: 'paperwork', t: 'Automatic paperwork', price: 'auto', unit: 'per workflow', d: 'Invoices, reports and client lists that fill themselves in.', list: ['Invoices drafted for you to approve', 'Client lists and spreadsheets kept up to date', 'A weekly or monthly report in your inbox'] },
+  { id: 'design', t: 'Graphic design', price: 'design', unit: 'per piece', d: 'Posters, menus, flyers, packaging and social templates with real art direction.', list: ['Layout, type and art direction', 'Print and screen versions', 'Source files included'] },
   { id: 'google', t: 'Google Business and SEO', price: 'google', unit: 'per business', d: 'The basics that help people find you on Google Search and Maps.', list: ['Google Business profile created and filled in', 'SEO audit of your website and business', 'Keywords for your pages and your profile'] },
-  { id: 'content', t: 'Content creation', price: 'content', unit: 'per month', d: 'Posts, photos, stories and captions that look like one brand.', list: ['A monthly content plan', 'Designed posts and stories', 'Captions ready to publish'] },
-  { id: 'design', t: 'Creative design', price: 'design', unit: 'per piece', d: 'Posters, menus, ads and packaging with real art direction.', list: ['Layout, type and art direction', 'Print and screen versions', 'Source files included'] },
-  { id: 'video', t: 'AI video production', price: 'video', unit: 'per short film', d: 'Script, scenes, motion and sound, without a film crew.', list: ['Vertical for reels, wide for websites', 'Script and storyboard you approve first', 'Music and captions included'] },
 ];
 const EXTRAS = [
   ['Booking calendar', 'Guests book from your own website.', 'booking'],
@@ -155,44 +155,53 @@ function footer() {
 }
 
 /* ---------- blocks ---------- */
+// a browser window that plays a recording of the real website; the picture stays when Motion is off (site/js/site.js, data-film)
+const film = (w, pic, alt, eager, sizes) => browser(`/img/work/${w.i}-${pic}.webp`, alt, eager, sizes).replace('class="browser"', 'class="browser has-film" data-film').replace(/<\/span>$/, `<video src="/films/work-${w.i}.mp4" width="960" height="600" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video></span>`);
 const workCard = (w, eager) => `<a class="card" href="/work/${w.s}/" style="--bg:${w.bg};--ink:${w.ink}"><span class="card-stage">${browser(`/img/work/${w.i}-1.webp`, `${w.t} website on a computer`, eager)}${phone(`/img/work/${w.i}-m.webp`, `${w.t} website on a phone`)}</span><span class="card-cap"><b>${w.t}</b><span>${w.c}, ${w.p}</span></span></a>`;
+// the portfolio ball (site/js/portfolio.js) next to the list of projects
+const folio = (head, foot = '') => `<div class="wrap folio-in"><div class="ball-t">${head}<ul class="ball-l">${WORK.map((w) => `<li style="--c:${w.bg}"><a href="/work/${w.s}/" data-name="${w.t}">${sw}<b>${w.t}</b><span>${w.c}, ${w.p}</span></a></li>`).join('')}</ul>${foot}</div><div class="ball" aria-hidden="true" data-ball='${JSON.stringify(WORK.map((w) => ({ u: `/work/${w.s}/`, i: w.i, t: w.t, one: w.one ? 1 : 0 })))}'></div></div>`;
+// one project as a band of its own colour with a row of pictures that slides
+const strip = (w) => `<section class="strip" style="--bg:${w.bg};--ink:${w.ink}"><a href="/work/${w.s}/" data-name="${w.t}"><span class="wrap strip-h"><b>${w.t}</b><span>${w.d}</span><i class="strip-go">${arrow}</i></span><span class="strip-v"><span class="strip-r">${browser(`/img/work/${w.i}-1.webp`, `${w.t}, opening screen`, 0, '(max-width:760px) 78vw, 46vw')}${phone(`/img/work/${w.i}-m.webp`, `${w.t} on a phone`, '', '(max-width:760px) 26vw, 14vw')}${film(w, 2, `${w.t}, a section of the page`, 0, '(max-width:760px) 78vw, 46vw')}${w.one ? '' : phone(`/img/work/${w.i}-m2.webp`, '', '', '(max-width:760px) 26vw, 14vw')}${browser(`/img/work/${w.i}-3.webp`, '', 0, '(max-width:760px) 78vw, 46vw')}</span></span></a></section>`;
 const banner = (words) => {
   const row = (l) => `<div class="kin-row"><div class="kin-track">${[0, 1, 2].map((n) => `<ul${n ? ' aria-hidden="true"' : ''}>${l.map((x) => `<li>${sw}${x}</li>`).join('')}</ul>`).join('')}</div></div>`;
   return `<section class="kin" data-kin aria-label="What we switch on">${words.map(row).join('')}<button type="button" class="kin-stop" data-kin-stop aria-pressed="false">Pause</button></section>`;
 };
 const planCards = () => `<div class="plans">${PLANS.map((p) => `<article class="plan${p.hot ? ' plan-hot' : ''}"><h3>${p.t}</h3>${p.hot ? '<p class="tag">Best value</p>' : ''}<p class="plan-d">${p.d}</p><p class="plan-p">${px(p.k)}</p><p class="plan-m">then ${px(p.k + 'M')} a month</p>${checks(p.list)}<a class="btn${p.hot ? ' btn-gold' : ''}" href="/contact/?plan=${p.k}">Choose ${p.t}</a></article>`).join('')}</div>`;
 
+// parts of a system, each with a real screen from Restobar or Bookings
+const MODS = [['Tables', 'rb-floor', 'Floor plan with live table status'], ['Orders', 'rb-order', 'Order screen of one table'], ['Alerts', 'rb-ring', 'Alert for a new order'], ['Calendar', 'bk-home', 'Day calendar by chair'], ['Inbox', 'bk-email', 'Business inbox'], ['Chat', 'bk-thread', 'Message thread with a client']];
+
 const demo = {
   branding: `<div class="demo demo-brand" data-brand><div class="grid-lines" aria-hidden="true"></div>${tile('big')}<div class="swatches" role="group" aria-label="Try the logo in another colour">${[['Ink', '#0B0B0B', '#F4F2EE', '#D4AF37'], ['Cream', '#F4F2EE', '#0B0B0B', '#D4AF37'], ['Cobalt', '#1D45E0', '#F4F2EE', '#C8FF2E'], ['Tomato', '#E5432D', '#FFF3E6', '#0B0B0B']].map(([n, a, b, k], i) => `<button type="button" aria-pressed="${!i}" data-c="${a},${b},${k}" style="--c:${a}">${n}</button>`).join('')}</div></div>`,
   websites: `<div class="demo demo-web" data-web><div class="web-stack">${['zoldyck', 'africanspoon', 'beirut'].map((n, i) => `<div class="web-s${i ? '' : ' on'}">${browser(`/img/work/${n}-1.webp`, '')}${phone(`/img/work/${n}-m.webp`, '')}</div>`).join('')}</div></div>`,
   automation: `<div class="demo demo-flow" data-flow><p class="flow-in">New request from your website</p><ol>${[['Reply sent', 'Within a minute, in your words'], ['Added to your client list', 'No copying by hand'], ['Reminder scheduled', 'The day before, by WhatsApp'], ['Invoice drafted', 'Ready for you to approve']].map(([a, b]) => `<li><button type="button" class="flow-b" aria-pressed="true">${sw}<span><b>${a}</b><small>${b}</small></span></button></li>`).join('')}</ol><p class="flow-out" data-flow-out>4 of 4 steps run by themselves</p></div>`,
-  systems: `<div class="demo demo-sys">${phone('/shots/rb-floor.webp', 'Restobar, the floor plan of a restaurant with live table status', 'a')}${phone('/shots/bk-home.webp', 'Bookings, the day calendar by chair', 'b')}</div>`,
+  systems: `<div class="demo demo-sys" data-sys role="group" aria-label="Parts of a system. Choose one to see its screen."><canvas aria-hidden="true"></canvas>${MODS.map(([t], i) => `<button type="button" class="sys-m m${i}" aria-pressed="${!i}">${sw}<span>${t}</span></button>`).join('')}<div class="sys-p phone">${MODS.map(([, s, a], i) => `<img src="/shots/${s}.webp" alt="${a}" width="390" height="844" loading="lazy" decoding="async"${i ? '' : ' class="on"'}>`).join('')}</div></div>`,
 };
 
 /* ---------- pages ---------- */
 page('/', {
-  title: 'iziker | Branding, motion websites, automation and systems',
-  desc: 'iziker is a Budapest studio. We build brands, motion websites, automated workflows and the systems behind them, for small businesses in Hungary and across Europe.',
-  dark: true, cls: 'home', js: ['wall'],
+  title: 'iziker | Branding, automation, motion websites and systems',
+  desc: 'iziker is a Budapest studio. We build brands, automated workflows, motion websites and the systems behind them, for small businesses in Hungary and across Europe.',
+  dark: true, cls: 'home', js: ['wall', 'portfolio', 'systems'],
   ld: `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'ProfessionalService', name: 'iziker', url: 'https://iziker.com/', email: 'hello@iziker.com', image: 'https://iziker.com/og-iziker.png', founder: { '@type': 'Person', name: 'Zakaria Bayla' }, address: { '@type': 'PostalAddress', addressLocality: 'Budapest', addressCountry: 'HU' }, makesOffer: CORE.concat(STUDIO).map((s) => ({ '@type': 'Offer', itemOffered: { '@type': 'Service', name: s.t, description: s.d } })) })}</script>\n`,
   body: `<div class="hero-bed"><section class="hero" data-hero><canvas data-wall aria-hidden="true"></canvas>
 <div class="wrap hero-in"><h1><span class="vh">We switch on brands, websites, workflows and systems.</span><span aria-hidden="true">We switch on<br><span class="rot" data-rot><span>brands.</span></span></span></h1>
-<p>iziker is a Budapest studio for branding, motion websites, workflow automation and the systems behind them.</p>
+<p>iziker is a Budapest studio for branding and design, workflow automation, motion websites and the systems behind them.</p>
 <div class="row"><a class="btn btn-gold" href="/contact/">Start a project ${arrow}</a><a class="btn btn-line" href="/work/">See the work</a></div></div></section></div>
-${banner([['Branding', 'Motion websites', 'Automation', 'Systems'], ['SEO', 'Content', 'Design', 'AI video']])}
+${banner([['Branding', 'Automation', 'Motion websites', 'Systems'], ['Design', 'Replies', 'Reminders', 'Invoices', 'SEO']])}
 <section class="core" data-fx="wave" style="--fx:#F4F2EE" aria-labelledby="core-h"><div class="wrap core-head"><h2 id="core-h" data-rise>Four things we do best.</h2><p>Start with one. They are built to connect, so the next one is easier.</p></div>
 ${CORE.map((s) => `<article class="panel panel-${s.id}"><div class="wrap panel-in"><div class="panel-t"><h3>${s.t}</h3><p>${s.d}</p>${checks(s.list)}<p class="from">From ${px(s.price)} ${s.unit}</p><a class="more" href="/services/#${s.id}">More about ${s.t.toLowerCase()} ${arrow}</a></div>${demo[s.id]}</div></article>`).join('\n')}
 </section>
-<section class="work-home" data-fx="slats" style="--fx:#1D45E0"><div class="wrap"><div class="head"><h2 data-rise>Websites we made.</h2><a class="more" href="/work/">All projects ${arrow}</a></div><div class="cards">${WORK.slice(0, 6).map((w) => workCard(w)).join('')}</div></div></section>
+<section class="folio" data-fx="slats" style="--fx:#1D45E0">${folio('<h2 data-rise>Websites we made.</h2>', `<a class="btn btn-line" href="/work/">See all the work ${arrow}</a>`)}</section>
 <section class="reel" data-fx="zoom"><div class="wrap reel-in"><figure class="reel-v" data-reel><video src="/films/showreel.mp4" poster="/films/showreel.jpg" width="720" height="1280" muted loop playsinline preload="none" aria-label="iziker showreel: the studio’s services and projects in 38 seconds"></video><div class="reel-c"><button type="button" data-play>Pause</button><button type="button" data-sound aria-pressed="false">Sound on</button></div></figure>
-<div><h2 data-rise>And the rest of the studio.</h2><p class="lead">Once the brand and the website are on, these keep people coming back.</p><ul class="rows">${STUDIO.map((s) => `<li><a href="/services/#${s.id}"><span><b>${s.t}</b><small>${s.d}</small></span><span class="rows-p">From ${px(s.price)}<small>${s.unit}</small></span></a></li>`).join('')}</ul></div></div></section>
+<div><h2 data-rise>Or start with one piece.</h2><p class="lead">Order a single automation, a design or your Google profile on its own.</p><ul class="rows">${STUDIO.map((s) => `<li><a href="/services/#${s.id}"><span><b>${s.t}</b><small>${s.d}</small></span><span class="rows-p">From ${px(s.price)}<small>${s.unit}</small></span></a></li>`).join('')}</ul></div></div></section>
 <section class="prices" data-fx="wave" style="--fx:#F4F2EE"><div class="wrap"><div class="head"><h2 data-rise>Clear prices, in writing.</h2>${curSwitch}</div>${planCards()}<p class="note">Prices exclude VAT where it applies. <a href="/plans/">See every price</a></p></div></section>
 <section class="side" data-fx="rail"><div class="wrap side-in"><div><h2>Also from iziker</h2><p>Two apps of our own, and booking tools we can add to any website.</p></div><div class="side-apps"><a href="/apps/#restobar">${tile()}<span><b>Restobar</b><small>Orders and tables for bars and restaurants</small></span></a><a href="/apps/#bookings">${tile()}<span><b>Bookings</b><small>Appointments linked to your own website</small></span></a></div><ul class="chips">${EXTRAS.map(([t]) => `<li><a href="/services/#extras">${t}</a></li>`).join('')}</ul></div></section>`,
 });
 
 const svc = (s) => `<article class="svc" id="${s.id}"><h3>${s.t}</h3><div><p class="lead">${s.d}</p>${checks(s.list)}</div><div class="svc-p"><p>From ${px(s.price)}<small>${s.unit}</small></p><a class="btn" href="/contact/?plan=${s.id}">Ask about this</a></div></article>`;
 page('/services/', {
-  title: 'Services | iziker', desc: 'Branding, motion websites, workflow automation and business systems, plus Google Business and SEO, content, creative design and AI video. With starting prices in euro and forint.',
+  title: 'Services | iziker', desc: 'Branding, workflow automation, motion websites and business systems, plus automatic messages and paperwork, graphic design, and Google Business and SEO. With starting prices in euro and forint.',
   body: `<section class="wrap intro"><h1 data-rise>What we can switch on for you.</h1><div class="intro-r"><p>Four main services, four that support them, and small booking tools you can add at any time.</p>${curSwitch}</div></section>
 <section class="wrap svc-g" data-fx="rail"><h2>Main services</h2>${CORE.map(svc).join('')}</section>
 <section class="svc-dark" data-fx="slats" style="--fx:#F4F2EE"><div class="wrap svc-g"><h2>Studio services</h2>${STUDIO.map(svc).join('')}</div></section>
@@ -201,15 +210,16 @@ page('/services/', {
 
 page('/work/', {
   title: 'Work | iziker', desc: 'Websites designed and built by iziker: restaurants, a phone repair shop, a gym and more. Real screenshots and links.',
-  body: `<section class="wrap intro"><h1 data-rise>Websites we designed and built.</h1><div class="intro-r"><p>Every picture here is a real page. Open a project, then visit it and scroll.</p></div></section>
-<section class="wrap" data-fx="pills"><div class="cards cards-all">${WORK.map((w, i) => workCard(w, i < 2)).join('')}</div></section>`,
+  dark: true, js: ['portfolio'],
+  body: `<section class="folio folio-top">${folio('<h1 data-rise>Websites we designed and built.</h1><p class="lead">Every picture is a real page, and the one in front plays. Turn the ball, or choose a name.</p>')}</section>
+${WORK.map(strip).join('\n')}`,
 });
 
 WORK.forEach((w, i) => {
   const n = WORK[(i + 1) % WORK.length];
   page(`/work/${w.s}/`, {
     title: `${w.t}, ${w.c.toLowerCase()} website | iziker`, desc: `${w.d} A ${w.c.toLowerCase()} website designed and built by iziker.`, cls: 'case',
-    body: `<section class="case-top" style="--bg:${w.bg};--ink:${w.ink}"><div class="wrap"><h1 data-rise>${w.t}</h1><div class="case-r"><p>${w.d}</p><a class="btn" href="${w.u}" target="_blank" rel="noopener">Visit the website ${arrow}</a></div><div class="case-hero">${browser(`/img/work/${w.i}-1.webp`, `${w.t}, opening screen`, 1, '92vw')}${phone(`/img/work/${w.i}-m.webp`, `${w.t} on a phone`, '', '(max-width:860px) 24vw, 17vw')}</div></div></section>
+    body: `<section class="case-top" style="--bg:${w.bg};--ink:${w.ink}"><div class="wrap"><h1 data-rise>${w.t}</h1><div class="case-r"><p>${w.d}</p><a class="btn" href="${w.u}" target="_blank" rel="noopener">Visit the website ${arrow}</a></div><div class="case-hero">${film(w, 1, `${w.t}, opening screen`, 1, '92vw')}${phone(`/img/work/${w.i}-m.webp`, `${w.t} on a phone`, '', '(max-width:860px) 24vw, 17vw')}</div></div></section>
 <section class="wrap case-txt" data-fx="stairs" style="--fx:${w.bg}"><p class="lead">${w.b}</p><dl><div><dt>Type</dt><dd>${w.c}</dd></div><div><dt>Place</dt><dd>${w.p}</dd></div><div><dt>Status</dt><dd>${w.st}</dd></div></dl><div><h2>What we made</h2>${checks(w.w)}</div></section>
 <section class="wrap case-shots" data-fx="rail">${browser(`/img/work/${w.i}-2.webp`, `${w.t}, a section further down the page`, 0, '(max-width:860px) 92vw, 66vw')}${w.one ? '' : phone(`/img/work/${w.i}-m2.webp`, `${w.t}, further down on a phone`, '', '300px')}${browser(`/img/work/${w.i}-3.webp`, `${w.t}, another section of the page`, 0, '(max-width:860px) 92vw, 84vw')}</section>
 <section class="wrap case-next" data-fx="pills"><h2>Next project</h2>${workCard(n)}</section>`,

@@ -6,7 +6,7 @@
   const clamp = (n) => Math.max(0, Math.min(1, n));
 
   /* things that arrive: lists rise, ticks are drawn, pictures are uncovered */
-  const pics = $$('.card-stage,.demo-web,.demo-sys,.case-hero,.case-shots>span,.reel-v,.app-ph .phone,.app-film,.about-m');
+  const pics = $$('.card-stage,.demo-web,.case-hero,.case-shots>span,.reel-v,.app-ph .phone,.app-film,.about-m');
   const ups = $$('.checks li,.rows li,.plan,.steps li,.chips li,.side-apps a,.flow-b,.foot-cols>div,.svc>h3,.case-txt>*');
   const show = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.remove('off'); show.unobserve(e.target); } }), { rootMargin: '0px 0px -7% 0px' });
   const low = [...pics, ...ups].filter((n) => n.getBoundingClientRect().top > innerHeight * .9);
@@ -53,6 +53,8 @@
     (p) => `translateX(${p * -7}%) rotate(${p * -5}deg) scale(${1 - p * .1})`, // slides off like a card
     (p) => `perspective(1200px) rotateY(${p * 16}deg) scale(${1 - p * .14})`, // turns like a door
   ];
+  const seat = () => panels.forEach((n) => n.style.setProperty('--top', `${Math.min(0, root.clientHeight - n.offsetHeight)}px`));
+  seat(); addEventListener('resize', seat); addEventListener('load', seat);
   let raf = 0;
   const scrub = () => {
     raf = 0; if (!moving()) return;
@@ -76,7 +78,7 @@
   $$('.nav a:not(.btn),.foot-cols li a,.foot-end nav a').forEach((a) => { const t = a.textContent, o = document.createElement('span'), s = document.createElement('span'); o.className = 'roll'; o.dataset.t = s.textContent = t; o.append(s); a.replaceChildren(o); });
 
   /* buttons lean towards the cursor, pictures tilt under it */
-  const MAG = '.btn,.chips a,.side-apps a,.reel-c button,.swatches button,.kin-stop,.motion', TILT = '.card-stage,.demo-web,.demo-sys,.case-hero,.case-shots>span,.reel-v,.app-ph .phone,.about-m,.demo-brand';
+  const MAG = '.btn,.chips a,.side-apps a,.reel-c button,.swatches button,.kin-stop,.motion', TILT = '.card-stage,.demo-web,.case-hero,.case-shots>span,.reel-v,.app-ph .phone,.about-m,.demo-brand';
   let mag = null, tilt = null;
   const free = (m, t) => { if (mag && mag !== m) mag.style.translate = ''; if (tilt && tilt !== t) tilt.style.transform = ''; mag = m; tilt = t; };
   const lim = (v, m) => Math.max(-m, Math.min(m, v));
@@ -89,6 +91,23 @@
     }, { passive: true });
     root.addEventListener('mouseleave', () => free(null, null));
   }
+  /* fingers get what the cursor gets. "lit" is the touch version of :hover in site.css */
+  const chain = (n, f) => { for (; n && n !== document.body && n.classList; n = n.parentElement) f(n); };
+  let lit = [], off = 0, logo = 0;
+  const dark = () => { lit.forEach((n) => n.classList.remove('lit')); lit = []; free(null, null); };
+  addEventListener('touchstart', (e) => {
+    clearTimeout(off); dark(); if (!moving()) return; const f = e.touches[0], b = e.target.closest?.('.btn');
+    if (b) { const r = b.getBoundingClientRect(); b.style.setProperty('--mx', `${f.clientX - r.left}px`); b.style.setProperty('--my', `${f.clientY - r.top}px`); }
+    chain(e.target, (n) => { n.classList.add('lit'); lit.push(n); });
+  }, { passive: true });
+  addEventListener('touchmove', (e) => { // pictures tilt under the finger, and the logo turns premium while you scroll
+    if (!moving()) return; const f = e.touches[0], t = e.target.closest?.(TILT), l = document.querySelector('.logo');
+    if (t) { free(null, t); const r = t.getBoundingClientRect(); t.style.transform = `perspective(1100px) rotateX(${(lim(.5 - (f.clientY - r.top) / r.height, .6) * 9).toFixed(2)}deg) rotateY(${(lim((f.clientX - r.left) / r.width - .5, .6) * 9).toFixed(2)}deg)`; }
+    l.classList.add('lit'); clearTimeout(logo); logo = setTimeout(() => l.classList.remove('lit'), 900);
+  }, { passive: true });
+  for (const k of ['touchend', 'touchcancel']) addEventListener(k, () => { off = setTimeout(dark, 380); }, { passive: true });
+  // on a touch screen, what reaches the middle of the screen switches on by itself
+  if (!mouse) { const mid = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle('lit', e.isIntersecting && moving())), { rootMargin: '-38% 0px -38% 0px' }); $$('.tile.big,.card,.case-shots>span,.case-hero,.side-apps a,.strip,.app-ph .phone').forEach((n) => mid.observe(n)); }
   // the fill of a button starts where the cursor enters
   $$('.btn').forEach((b) => b.addEventListener('pointerenter', (e) => { const r = b.getBoundingClientRect(); b.style.setProperty('--mx', `${e.clientX - r.left}px`); b.style.setProperty('--my', `${e.clientY - r.top}px`); }));
   // every press sends a ring; the big logo sends two when it turns premium
@@ -104,7 +123,7 @@
     if (!a || e.defaultPrevented || !moving() || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target || a.hasAttribute('download')) return;
     const u = new URL(a.href); if (u.origin !== location.origin || u.pathname === location.pathname) return;
     e.preventDefault(); if (root.classList.contains('leaving')) return;
-    const name = NAMES[u.pathname] || a.querySelector('.card-cap b')?.textContent || 'iziker';
+    const name = NAMES[u.pathname] || a.dataset.name || a.querySelector('.card-cap b')?.textContent || 'iziker';
     root.style.setProperty('--go', JSON.stringify(name)); delete root.dataset.enter; root.classList.add('leaving');
     setTimeout(() => { try { sessionStorage.setItem('iziker-go', `${Date.now()}|${name}`); } catch {} location.href = a.href; }, 780);
   });

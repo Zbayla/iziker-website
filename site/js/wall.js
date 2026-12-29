@@ -36,7 +36,10 @@
   const go = () => { if (!raf && N) raf = requestAnimationFrame(frame); };
   const start = () => { setup(); const t = performance.now(); last = t; if (moving()) { show(0, t + 150); next = t + HOLD + 400; go(); } else show(0, 0); };
   let lx = null, ly = null;
-  hero.addEventListener('pointermove', (e) => { if (!moving() || e.pointerType === 'touch') return; const r = hero.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, n = lx === null ? 1 : Math.min(12, Math.ceil(Math.hypot(x - lx, y - ly) / 22)); for (let k = 1; k <= n; k++) touch(lx === null ? x : lx + (x - lx) * k / n, ly === null ? y : ly + (y - ly) * k / n, W < 760 ? 26 : 40); lx = x; ly = y; inTile = tileAt(x, y); premium(inTile, x, y); });
+  const brush = (e) => { if (!moving()) return; const r = hero.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, n = lx === null ? 1 : Math.min(12, Math.ceil(Math.hypot(x - lx, y - ly) / 22)); for (let k = 1; k <= n; k++) touch(lx === null ? x : lx + (x - lx) * k / n, ly === null ? y : ly + (y - ly) * k / n, W < 760 ? 26 : 40); lx = x; ly = y; inTile = tileAt(x, y); premium(inTile, x, y); };
+  hero.addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') brush(e); });
+  hero.addEventListener('touchmove', (e) => brush(e.touches[0]), { passive: true }); // a finger that scrolls paints too
+  for (const k of ['touchend', 'touchcancel']) hero.addEventListener(k, () => { if (lx === null) return; premium(false, lx, ly); inTile = false; lx = ly = null; }, { passive: true });
   hero.addEventListener('pointerleave', () => { if (prem) premium(false, lx, ly); inTile = false; lx = ly = null; });
   hero.addEventListener('click', (e) => { if (!moving() || e.target.closest('a')) return; const r = hero.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; if (e.pointerType === 'touch' && tileAt(x, y)) { next = Math.max(next, performance.now() + 2600); premium(!prem, x, y); return; } ripple(x, y, performance.now()); });
   new IntersectionObserver(([e]) => { vis = e.isIntersecting; if (vis) { last = performance.now(); next = Math.max(next, last + 900); go(); } }).observe(hero);
