@@ -26,6 +26,14 @@ jobs:
         run: python3 .github/scripts/check_site.py site
       - name: Every referenced file exists
         run: python3 .github/scripts/check_refs.py site
+      - name: Pages match their source in tools/build.mjs
+        run: |
+          node tools/build.mjs
+          test -z "$(git status --porcelain site)" || { git status --short site; echo "::error::Run 'node tools/build.mjs' and commit the result"; exit 1; }
+      - name: Scripts parse and the contact form validates
+        run: |
+          for f in site/js/*.js; do node --check "$f"; done
+          node --test worker/
 
   secrets-scan:
     name: Secret scan

@@ -1,6 +1,9 @@
-# Continuous Delivery: publishes site/ to GitHub Pages after a merge into main.
-# Production runs on Cloudflare, so this GitHub Pages copy is off until the repo variable DEPLOY_PAGES is 'true'.
-# Rollback: revert the bad merge with a new PR, or re-run the last good "Deploy" run from the Actions tab.
+# Continuous Delivery: publishes to Cloudflare (https://iziker.com) after every merge into main.
+# Setup once: create a Cloudflare API token from the "Edit Cloudflare Workers" template (zone: iziker.com),
+# add the permission Account > Queues > Edit to it, then add the
+# repo secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.
+# Until both exist the deploy step is skipped with a warning and the live site stays as it is.
+# Rollback: `npx wrangler rollback`, or revert the bad merge with a new PR.
 name: Deploy
 
 on:
@@ -12,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pages
+  group: deploy
   cancel-in-progress: false
 
 jobs:
@@ -24,23 +27,41 @@ jobs:
 
   deploy:
     needs: ci
-    if: vars.DEPLOY_PAGES == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
     environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      name: production
+      url: https://iziker.com
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
+      - name: Check deploy credentials
+        id: creds
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::warning::Not published: add the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets, then re-run this workflow."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+        if: steps.creds.outputs.ok == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.creds.outputs.ok == 'true'
         with:
-          path: site
-      - id: deployment
-        uses: actions/deploy-pages@v4
+          node-version: 22
+      - name: Deploy to Cloudflare
+        if: steps.creds.outputs.ok == 'true'
+        run: |
+          # the contact form's queue must exist before the first deploy
+          npx --yes wrangler@4 queues info iziker-contact >/dev/null 2>&1 || npx --yes wrangler@4 queues create iziker-contact
+          npx --yes wrangler@4 deploy
       - name: Smoke test
-        run: curl -fsS --retry 5 --retry-delay 5 "${{ steps.deployment.outputs.page_url }}" -o /dev/null
+        if: steps.creds.outputs.ok == 'true'
+        run: |
+          for p in / /services/ /work/ /plans/ /contact/; do
+            curl -fsS --retry 5 --retry-delay 5 "https://iziker.com$p" -o /dev/null
+          done
+          # the contact form backend must answer (an empty form is refused with 400)
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'content-type: application/json' -d '{}' https://iziker.com/api/contact)" = 400

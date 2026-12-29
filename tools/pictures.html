@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Hero pictures</title>
+<!-- The four pictures of the home page hero (brand, website, workflow, dashboard).
+     Edit a drawing, open this file in a browser, and paste the output over BITS in site/js/wall.js. -->
+<body style="font:14px/1.5 monospace;background:#0B0B0B;color:#F4F2EE"><div id="see"></div><pre id="out" style="white-space:pre-wrap;word-break:break-all"></pre>
+<script>
+  // each picture is drawn in a 100 x 100 box and stored as 128 x 128 on/off dots
+  const rr = (x, a, b, w, h, r) => { x.beginPath(); x.roundRect(a, b, w, h, r); x.fill(); };
+  const PIC = [
+    (x) => { rr(x, 0, 0, 100, 100, 23); x.globalCompositeOperation = 'destination-out'; rr(x, 17, 26, 28, 16, 8); x.save(); x.translate(15.2, 73.6); x.scale(.5, .5); x.fill(new Path2D('M6.27 -55.86H33.63V0H6.27ZM132.24 -38.76 81.97 -17.1H132.92V0H44.46V-17.1L94.39 -38.76H44.46V-55.86H132.24Z')); x.restore(); x.globalCompositeOperation = 'source-over'; },
+    (x) => { rr(x, 0, 8, 100, 78, 9); x.globalCompositeOperation = 'destination-out'; x.fillRect(6, 24, 88, 56); x.globalCompositeOperation = 'source-over'; rr(x, 13, 32, 42, 9, 2); rr(x, 13, 47, 30, 6, 2); rr(x, 13, 62, 24, 11, 5); x.beginPath(); x.moveTo(58, 38); x.lineTo(58, 92); x.lineTo(70, 80); x.lineTo(78, 98); x.lineTo(87, 94); x.lineTo(79, 77); x.lineTo(96, 76); x.closePath(); x.globalCompositeOperation = 'destination-out'; x.lineWidth = 9; x.stroke(); x.globalCompositeOperation = 'source-over'; x.fill(); },
+    (x) => { x.lineWidth = 7; x.beginPath(); x.moveTo(18, 20); x.lineTo(60, 20); x.quadraticCurveTo(82, 20, 82, 35); x.quadraticCurveTo(82, 50, 60, 50); x.lineTo(40, 50); x.quadraticCurveTo(18, 50, 18, 65); x.quadraticCurveTo(18, 80, 40, 80); x.lineTo(82, 80); x.stroke(); [[18, 20], [50, 50], [82, 80]].forEach(([a, b]) => { x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(a, b, 19, 0, 7); x.fill(); x.globalCompositeOperation = 'source-over'; x.beginPath(); x.arc(a, b, 14.5, 0, 7); x.fill(); }); },
+    (x) => { rr(x, 0, 4, 46, 42, 8); rr(x, 54, 4, 46, 26, 8); rr(x, 54, 38, 46, 58, 8); rr(x, 0, 54, 46, 42, 8); x.globalCompositeOperation = 'destination-out'; [[8, 30, 8, 10], [20, 22, 8, 18], [32, 13, 8, 27]].forEach((b) => x.fillRect(...b)); [48, 60, 72, 84].forEach((y) => x.fillRect(62, y, 30, 5)); x.beginPath(); x.arc(23, 75, 12, 0, 7); x.fill(); x.globalCompositeOperation = 'source-over'; },
+  ];
+  const SIZE = 128;
+  window.BITS = PIC.map((p) => { const c = document.createElement('canvas'); c.width = c.height = SIZE; const x = c.getContext('2d'); x.scale(SIZE / 100, SIZE / 100); x.fillStyle = x.strokeStyle = '#fff'; p(x); document.getElementById('see').append(c); const d = x.getImageData(0, 0, SIZE, SIZE).data; let s = ''; for (let i = 0; i < SIZE * SIZE; i += 8) { let v = 0; for (let k = 0; k < 8; k++) v = v << 1 | (d[(i + k) * 4 + 3] > 120); s += String.fromCharCode(v); } return btoa(s); });
+  document.getElementById('out').textContent = JSON.stringify(window.BITS);
+</script>
