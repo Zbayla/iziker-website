@@ -111,7 +111,7 @@
     const build = () => {
       const w = box.clientWidth, h = box.clientHeight; if (w === W && h === H) return; const first = !B.length, k = W ? w / W : 1; W = w; H = h;
       const d = Math.min(2, devicePixelRatio || 1); cv.width = W * d; cv.height = H * d; g.setTransform(d, 0, 0, d, 0, 0);
-      R = Math.max(23, Math.min(46, W * .031)); g.font = `800 ${R * .86}px Syne`;
+      R = Math.max(19, Math.min(34, W * .024)); g.font = `800 ${R * .86}px Syne`;
       if (first) B = L.slice(0, W < 700 ? 10 : 16).map((t, i) => ({ t, c: C[i % 4], on: i % 3 === 0 ? 1 : 0, k: i % 3 === 0 ? 1 : 0, p: null }));
       B.forEach((b, i) => { b.len = b.t ? g.measureText(b.t).width + R * 1.5 : R * 1.7;
         if (b.p) { b.p.forEach((q) => { q.x *= k; q.ox = q.x; q.oy = q.y; }); return; }
