@@ -13,7 +13,7 @@ iziker.com: the studio website (branding, motion websites, workflow automation, 
 - `worker/index.js`: serves the site and emails the contact form (`POST /api/contact`)
 - `.github/`: CI/CD workflows, Dependabot and the pull request template
 
-Preview: `python3 -m http.server -d site 8000`, then open http://localhost:8000. With the contact form: `npx wrangler dev`.
+Preview: double-click `preview.command`. Do not open `site/index.html` directly: without a web server it has no styling. With the contact form: `npx wrangler dev`.
 
 After changing `css/` or `js/`, run `node tools/build.mjs`: the version in the page links changes by itself, so visitors get the new files.
 
