@@ -14,6 +14,7 @@ export default {
       if (request.method !== "POST") return json({ ok: false, error: "Method not allowed" }, 405);
       return handleContact(request, env);
     }
+    if (url.pathname.startsWith("/films/") && request.method === "GET" && request.headers.has("range")) return serveRange(request, env);
     return env.ASSETS.fetch(request);
   },
 
@@ -30,6 +31,25 @@ export default {
     }));
   },
 };
+
+// iPhones only play a video when the server can send it in parts, which static assets do not do by themselves.
+async function serveRange(request, env) {
+  const full = await env.ASSETS.fetch(new Request(request.url));
+  const ask = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("range").trim()), when = request.headers.get("if-range");
+  if (full.status !== 200 || !ask || (!ask[1] && !ask[2]) || (when && when !== full.headers.get("etag"))) return full;
+  const data = await full.arrayBuffer(), size = data.byteLength;
+  const from = ask[1] ? Number(ask[1]) : Math.max(0, size - Number(ask[2]));
+  const to = ask[1] && ask[2] ? Math.min(Number(ask[2]), size - 1) : size - 1;
+  const headers = new Headers(full.headers);
+  headers.set("accept-ranges", "bytes");
+  headers.delete("content-length");
+  if (from > to) {
+    headers.set("content-range", `bytes */${size}`);
+    return new Response(null, { status: 416, headers });
+  }
+  headers.set("content-range", `bytes ${from}-${to}/${size}`);
+  return new Response(data.slice(from, to + 1), { status: 206, headers });
+}
 
 export async function handleContact(request, env) {
   if (Number(request.headers.get("content-length")) > MAX_BYTES) return json({ ok: false, error: "That message is too long." }, 413);

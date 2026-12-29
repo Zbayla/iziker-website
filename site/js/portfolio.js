@@ -18,7 +18,7 @@
       if (want < 0) return;
       wait = setTimeout(() => { // names passed over quickly do not start a download
         let v = reels[want]; const at = items.find((t) => t.p === want && !t.k); if (!at) { playing = -1; return; }
-        if (!v) { v = reels[want] = document.createElement('video'); v.muted = v.loop = v.playsInline = true; v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.tabIndex = -1; v.src = `/films/work-${work[want].i}.mp4`; v.addEventListener('playing', () => { if (playing === want) at.a.classList.add('plays'); }); at.a.append(v); }
+        if (!v) { v = reels[want] = document.createElement('video'); v.muted = v.loop = v.playsInline = true; v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.tabIndex = -1; v.src = work[want].f; v.addEventListener('playing', () => { if (playing === want) at.a.classList.add('plays'); }); at.a.append(v); }
         v.play().catch(() => {});
       }, 260);
     };
