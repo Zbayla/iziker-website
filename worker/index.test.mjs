@@ -69,3 +69,9 @@ test('videos are sent in parts when a browser asks for a part', async () => {
   }
   assert.equal((await get('bytes=0-1', { 'if-range': '"old"' })).status, 200);
 });
+
+test('the paths the Worker answers are routed to it', () => {
+  const config = readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8');
+  const first = config.match(/"run_worker_first": \[([^\]]*)\]/)[1];
+  for (const path of ['"/api/*"', '"/films/*"']) assert.ok(first.includes(path), path);
+});

@@ -9,7 +9,7 @@
     "binding": "ASSETS",
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/films/*"] // videos go through the Worker so they can be sent in parts
+    "run_worker_first": ["/api/*", "/films/*"] // every path worker/index.js answers must be listed: the contact form, and videos sent in parts
   },
   "send_email": [
     {
