@@ -12,6 +12,8 @@ iziker.com: the studio website (branding, motion websites, workflow automation, 
   - `js/site.js`: header, prices, moving banner, demos, contact form and the reactive footer
   - `js/motion.js`: section changes, buttons, links, pictures and the page change curtain
   - `js/backgrounds.js`: the animated background of every section
+  - `js/portfolio.js`: the ball of screenshots and the sliding strips on the work page
+  - `js/systems.js`: the systems board that follows the cursor or a finger
 - `worker/index.js`: serves the site and emails the contact form (`POST /api/contact`)
 - `.github/`: CI/CD workflows, Dependabot and the pull request template
 
