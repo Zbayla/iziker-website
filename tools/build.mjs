@@ -17,7 +17,7 @@ const P = {
   premium: ['€4,900', '1 790 000 Ft'], premiumM: ['€399', '145 900 Ft'],
   brand: ['€490', '179 000 Ft'], brandWith: ['€390', '142 900 Ft'],
   auto: ['€290', '105 900 Ft'], system: ['€1,490', '545 000 Ft'],
-  strategy: ['€290', '105 900 Ft'], content: ['€290', '105 900 Ft'], design: ['€90', '32 900 Ft'], video: ['€240', '87 900 Ft'],
+  google: ['€149', '54 900 Ft'], content: ['€290', '105 900 Ft'], design: ['€90', '32 900 Ft'], video: ['€240', '87 900 Ft'],
   booking: ['€190', '69 900 Ft'], small: ['€90', '32 900 Ft'],
 };
 const px = (k) => `<span class="px"><b class="eur">${P[k][0]}</b><b class="huf">${P[k][1].replace(/ /g, '&nbsp;')}</b></span>`;
@@ -31,7 +31,7 @@ const CORE = [
   { id: 'systems', t: 'Systems', price: 'system', unit: 'per system', d: 'One place to run the business. We build internal apps and dashboards around how you really work.', list: ['Orders, bookings, stock or clients in one app', 'Staff accounts with their own access', 'Works in the browser on a phone, tablet or laptop', 'Built by the studio behind Restobar and Bookings'] },
 ];
 const STUDIO = [
-  { id: 'strategy', t: 'Marketing strategy', price: 'strategy', unit: 'per plan', d: 'Audience, offer, channel, launch: a plan you can act on.', list: ['Who to reach and what to offer them', 'Which channels are worth your time', 'A launch calendar with clear steps'] },
+  { id: 'google', t: 'Google Business and SEO', price: 'google', unit: 'per business', d: 'The basics that help people find you on Google Search and Maps.', list: ['Google Business profile created and filled in', 'SEO audit of your website and business', 'Keywords for your pages and your profile'] },
   { id: 'content', t: 'Content creation', price: 'content', unit: 'per month', d: 'Posts, photos, stories and captions that look like one brand.', list: ['A monthly content plan', 'Designed posts and stories', 'Captions ready to publish'] },
   { id: 'design', t: 'Creative design', price: 'design', unit: 'per piece', d: 'Posters, menus, ads and packaging with real art direction.', list: ['Layout, type and art direction', 'Print and screen versions', 'Source files included'] },
   { id: 'video', t: 'AI video production', price: 'video', unit: 'per short film', d: 'Script, scenes, motion and sound, without a film crew.', list: ['Vertical for reels, wide for websites', 'Script and storyboard you approve first', 'Music and captions included'] },
@@ -41,7 +41,6 @@ const EXTRAS = [
   ['WhatsApp and SMS reminders', 'A short note before the appointment.', 'booking'],
   ['Deposits', 'A Stripe payment holds the slot.', 'small'],
   ['Review requests', 'A polite ask after the visit.', 'small'],
-  ['Google Business setup', 'Hours, services and a booking link on the map.', 'small'],
 ];
 const PLANS = [
   { k: 'starter', t: 'Starter', d: 'A clear, moving website that gets you found and contacted.', list: ['Motion website, up to 5 pages', 'One language', 'Booking calendar or contact form', 'Google Business link', 'Hosting, security and small edits monthly'] },
@@ -180,7 +179,7 @@ page('/', {
 <div class="wrap hero-in"><h1><span class="vh">We switch on brands, websites, workflows and systems.</span><span aria-hidden="true">We switch on<br><span class="rot" data-rot><span>brands.</span></span></span></h1>
 <p>iziker is a Budapest studio for branding, motion websites, workflow automation and the systems behind them.</p>
 <div class="row"><a class="btn btn-gold" href="/contact/">Start a project ${arrow}</a><a class="btn btn-line" href="/work/">See the work</a></div></div></section></div>
-${banner([['Branding', 'Motion websites', 'Automation', 'Systems'], ['Strategy', 'Content', 'Design', 'AI video']])}
+${banner([['Branding', 'Motion websites', 'Automation', 'Systems'], ['SEO', 'Content', 'Design', 'AI video']])}
 <section class="core" data-fx="wave" style="--fx:#F4F2EE" aria-labelledby="core-h"><div class="wrap core-head"><h2 id="core-h" data-rise>Four things we do best.</h2><p>Start with one. They are built to connect, so the next one is easier.</p></div>
 ${CORE.map((s) => `<article class="panel panel-${s.id}"><div class="wrap panel-in"><div class="panel-t"><h3>${s.t}</h3><p>${s.d}</p>${checks(s.list)}<p class="from">From ${px(s.price)} ${s.unit}</p><a class="more" href="/services/#${s.id}">More about ${s.t.toLowerCase()} ${arrow}</a></div>${demo[s.id]}</div></article>`).join('\n')}
 </section>
@@ -193,7 +192,7 @@ ${CORE.map((s) => `<article class="panel panel-${s.id}"><div class="wrap panel-i
 
 const svc = (s) => `<article class="svc" id="${s.id}"><h3>${s.t}</h3><div><p class="lead">${s.d}</p>${checks(s.list)}</div><div class="svc-p"><p>From ${px(s.price)}<small>${s.unit}</small></p><a class="btn" href="/contact/?plan=${s.id}">Ask about this</a></div></article>`;
 page('/services/', {
-  title: 'Services | iziker', desc: 'Branding, motion websites, workflow automation and business systems, plus marketing strategy, content, creative design and AI video. With starting prices in euro and forint.',
+  title: 'Services | iziker', desc: 'Branding, motion websites, workflow automation and business systems, plus Google Business and SEO, content, creative design and AI video. With starting prices in euro and forint.',
   body: `<section class="wrap intro"><h1 data-rise>What we can switch on for you.</h1><div class="intro-r"><p>Four main services, four that support them, and small booking tools you can add at any time.</p>${curSwitch}</div></section>
 <section class="wrap svc-g" data-fx="rail"><h2>Main services</h2>${CORE.map(svc).join('')}</section>
 <section class="svc-dark" data-fx="slats" style="--fx:#F4F2EE"><div class="wrap svc-g"><h2>Studio services</h2>${STUDIO.map(svc).join('')}</div></section>
