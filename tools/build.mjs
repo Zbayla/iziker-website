@@ -1,11 +1,13 @@
 // Builds every HTML page in site/ from the content below. Run: node tools/build.mjs
 // Edit text, prices and projects here, never in site/*.html (CI fails if the two differ).
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const V = '1'; // bump when css/js changes, so browsers fetch the new files
+// changes by itself when any css/js changes, so those files can be cached for long and still update at once
+const V = createHash('sha256').update(['css/site.css', 'js/boot.js', 'js/site.js', 'js/wall.js'].map((f) => readFileSync(new URL('../site/' + f, import.meta.url), 'utf8')).join('\0')).digest('hex').slice(0, 10);
 const YEAR = 2026;
 
 /* ---------- prices: [EUR, HUF]. HUF is rounded from the MNB rate of 28 Dec 2026 (365.65 Ft/€) ---------- */
@@ -85,8 +87,11 @@ const word = `<svg class="word" viewBox="0 -106 548 110" aria-hidden="true"><pat
 const arrow = `<svg class="arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>`;
 const check = `<svg class="chk" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>`;
 const sw = `<i class="sw" aria-hidden="true"></i>`;
-const phone = (src, alt, cls = '') => `<span class="phone ${cls}"><img src="${src}" alt="${alt}" width="390" height="844" loading="lazy" decoding="async"></span>`;
-const browser = (src, alt, eager) => `<span class="browser"><span class="bar" aria-hidden="true"><i></i><i></i><i></i></span><img src="${src}" alt="${alt}" width="1440" height="900" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"></span>`;
+// screenshots exist in two widths (name.webp and name-s.webp); the browser picks the one that fits its slot
+const set = (src, small, full, sizes) => { if (!src.startsWith('/img/work/')) return ''; const s = src.replace('.webp', '-s.webp'); if (!existsSync(new URL('../site' + s, import.meta.url))) throw new Error(`Missing small version: site${s} (see README, Add a project)`); return ` srcset="${s} ${small}w, ${src} ${full}w" sizes="${sizes}"`; };
+const CARD_P = '(max-width:760px) 22vw, 160px', CARD_B = '(max-width:760px) 86vw, 50vw';
+const phone = (src, alt, cls = '', sizes = CARD_P) => `<span class="phone ${cls}"><img src="${src}"${set(src, 320, 780, sizes)} alt="${alt}" width="390" height="844" loading="lazy" decoding="async"></span>`;
+const browser = (src, alt, eager, sizes = CARD_B) => `<span class="browser"><span class="bar" aria-hidden="true"><i></i><i></i><i></i></span><img src="${src}"${set(src, 720, 1440, sizes)} alt="${alt}" width="1440" height="900" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"></span>`;
 const checks = (l) => `<ul class="checks">${l.map((x) => `<li>${check}${x}</li>`).join('')}</ul>`;
 
 /* ---------- layout ---------- */
@@ -211,9 +216,9 @@ WORK.forEach((w, i) => {
   const n = WORK[(i + 1) % WORK.length];
   page(`/work/${w.s}/`, {
     title: `${w.t}, ${w.c.toLowerCase()} website | iziker`, desc: `${w.d} A ${w.c.toLowerCase()} website designed and built by iziker.`, cls: 'case',
-    body: `<section class="case-top" style="--bg:${w.bg};--ink:${w.ink}"><div class="wrap"><h1 data-rise>${w.t}</h1><div class="case-r"><p>${w.d}</p><a class="btn" href="${w.u}" target="_blank" rel="noopener">Visit the website ${arrow}</a></div><div class="case-hero">${browser(`/img/work/${w.i}-1.webp`, `${w.t}, opening screen`, 1)}${phone(`/img/work/${w.i}-m.webp`, `${w.t} on a phone`)}</div></div></section>
+    body: `<section class="case-top" style="--bg:${w.bg};--ink:${w.ink}"><div class="wrap"><h1 data-rise>${w.t}</h1><div class="case-r"><p>${w.d}</p><a class="btn" href="${w.u}" target="_blank" rel="noopener">Visit the website ${arrow}</a></div><div class="case-hero">${browser(`/img/work/${w.i}-1.webp`, `${w.t}, opening screen`, 1, '92vw')}${phone(`/img/work/${w.i}-m.webp`, `${w.t} on a phone`, '', '(max-width:860px) 24vw, 17vw')}</div></div></section>
 <section class="wrap case-txt"><p class="lead">${w.b}</p><dl><div><dt>Type</dt><dd>${w.c}</dd></div><div><dt>Place</dt><dd>${w.p}</dd></div><div><dt>Status</dt><dd>${w.st}</dd></div></dl><div><h2>What we made</h2>${checks(w.w)}</div></section>
-<section class="wrap case-shots">${browser(`/img/work/${w.i}-2.webp`, `${w.t}, a section further down the page`)}${w.one ? '' : phone(`/img/work/${w.i}-m2.webp`, `${w.t}, further down on a phone`)}${browser(`/img/work/${w.i}-3.webp`, `${w.t}, another section of the page`)}</section>
+<section class="wrap case-shots">${browser(`/img/work/${w.i}-2.webp`, `${w.t}, a section further down the page`, 0, '(max-width:860px) 92vw, 66vw')}${w.one ? '' : phone(`/img/work/${w.i}-m2.webp`, `${w.t}, further down on a phone`, '', '300px')}${browser(`/img/work/${w.i}-3.webp`, `${w.t}, another section of the page`, 0, '(max-width:860px) 92vw, 84vw')}</section>
 <section class="wrap case-next"><h2>Next project</h2>${workCard(n)}</section>`,
   });
 });

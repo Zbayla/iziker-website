@@ -38,21 +38,23 @@
   /* moving banner: speed follows the scroll, each switch turns on as it crosses the middle */
   $$('[data-kin]').forEach((kin) => {
     const rows = $$('.kin-row', kin).map((el, i) => ({ t: $('.kin-track', el), dir: i % 2 ? 1 : -1, x: 0, w: 0, li: [] }));
-    const stop = $('[data-kin-stop]', kin); let vis = false, paused = !moving(), sv = 0, last = scrollY, t0 = 0, raf = 0, drag = null;
-    const measure = () => rows.forEach((r) => { r.w = r.t.firstElementChild.offsetWidth; r.li = $$('li', r.t).map((n) => ({ n, a: n.offsetLeft, z: n.offsetLeft + n.offsetWidth, on: n.classList.contains('is-on') })); });
+    const stop = $('[data-kin-stop]', kin); let vis = false, paused = !moving(), sv = 0, sy = scrollY, last = sy, vw = innerWidth, t0 = 0, raf = 0, drag = null, ready = false;
+    addEventListener('scroll', () => { sy = scrollY; }, { passive: true }); // read here, never inside a frame: it forces a layout
+    const measure = () => { vw = innerWidth; rows.forEach((r) => { r.w = r.t.firstElementChild.offsetWidth; r.li = $$('li', r.t).map((n) => ({ n, a: n.offsetLeft, z: n.offsetLeft + n.offsetWidth, on: n.classList.contains('is-on') })); }); };
     const draw = () => rows.forEach((r) => {
       r.x = ((r.x % r.w) + r.w) % r.w; const off = -r.x; r.t.style.transform = `translate3d(${off}px,0,0)`;
-      for (const l of r.li) { const on = l.a + off < innerWidth * .6 && l.z + off > innerWidth * .4; if (on !== l.on) { l.on = on; l.n.classList.toggle('is-on', on); } }
+      for (const l of r.li) { const on = l.a + off < vw * .6 && l.z + off > vw * .4; if (on !== l.on) { l.on = on; l.n.classList.toggle('is-on', on); } }
     });
-    const tick = (t) => { raf = 0; const dt = Math.max(0, Math.min(50, t - t0)) / 1000; t0 = t; sv += ((scrollY - last) * 9 - sv) * .12; last = scrollY; rows.forEach((r) => { r.x -= r.dir * ((paused || drag ? 0 : innerWidth * .055) + (paused ? 0 : Math.abs(sv))) * dt; }); draw(); go(); };
-    const go = () => { if (vis && !raf && (!paused || drag)) raf = requestAnimationFrame(tick); };
-    const set = (p) => { paused = p; stop.setAttribute('aria-pressed', p); stop.textContent = p ? 'Play' : 'Pause'; t0 = performance.now(); last = scrollY; go(); };
+    const tick = (t) => { raf = 0; const dt = Math.max(0, Math.min(50, t - t0)) / 1000; t0 = t; sv += ((sy - last) * 9 - sv) * .12; last = sy; rows.forEach((r) => { r.x -= r.dir * ((paused || drag !== null ? 0 : vw * .055) + (paused ? 0 : Math.abs(sv))) * dt; }); draw(); go(); };
+    const go = () => { if (vis && !raf && (!paused || drag !== null)) raf = requestAnimationFrame(tick); };
+    const set = (p) => { paused = p; stop.setAttribute('aria-pressed', p); stop.textContent = p ? 'Play' : 'Pause'; t0 = performance.now(); last = sy; go(); };
     stop.addEventListener('click', () => set(!paused)); addEventListener('iz:motion', (e) => set(!e.detail));
     kin.addEventListener('pointerdown', (e) => { if (!e.target.closest('button')) drag = e.clientX; });
     addEventListener('pointermove', (e) => { if (drag === null) return; const d = e.clientX - drag; drag = e.clientX; rows.forEach((r) => { r.x += d * r.dir; }); draw(); }, { passive: true });
     addEventListener('pointerup', () => { drag = null; go(); }); addEventListener('pointercancel', () => { drag = null; go(); });
-    const start = () => { measure(); draw(); }; document.fonts.ready.then(start); addEventListener('resize', start); start(); set(paused);
-    seen(kin, (v) => { vis = v; t0 = performance.now(); last = scrollY; go(); });
+    const start = () => { measure(); draw(); }; addEventListener('resize', () => ready && start()); set(paused);
+    // measured when it first comes near the screen, not while the page is loading
+    seen(kin, (v) => { vis = v; if (v && !ready) { ready = true; start(); document.fonts.ready.then(start); } t0 = performance.now(); last = sy; go(); }, { rootMargin: '80px' });
   });
 
   /* branding demo */
@@ -150,7 +152,9 @@
     cv.addEventListener('touchstart', (e) => { const t = e.changedTouches[0], [x, y] = at(t); if (hit(x, y)) e.preventDefault(); }, { passive: false });
     const drop = (e) => { if (hold && e.type === 'pointerup' && performance.now() - hold.t < 260 && Math.hypot(m.x - hold.x, m.y - hold.y) < 8) hold.b.on ^= 1; hold = null; cv.classList.remove('grab'); if (e.pointerType !== 'mouse') m.x = m.y = -999; if (moving()) wake(); };
     cv.addEventListener('pointerup', drop); cv.addEventListener('pointercancel', drop);
-    document.fonts.load('800 40px Syne').then(() => { build(); if (!moving()) settle(); seen(box, (v) => { vis = v; if (v && moving()) wake(); }, { rootMargin: '60px' }); new ResizeObserver(() => { const w = W; build(); if (w !== W) { if (moving()) wake(); else settle(); } }).observe(box); });
-    document.addEventListener('visibilitychange', () => moving() && wake()); addEventListener('iz:motion', (e) => (e.detail ? wake() : settle()));
+    // built when the footer comes near the screen, not while the page is loading
+    let begun = false; const begin = () => { begun = true; document.fonts.load('800 40px Syne').then(() => { build(); if (moving()) wake(); else settle(); new ResizeObserver(() => { const w = W; build(); if (w !== W) { if (moving()) wake(); else settle(); } }).observe(box); }); };
+    seen(box, (v) => { vis = v; if (!v) return; if (!begun) begin(); else if (B.length && moving()) wake(); }, { rootMargin: '300px' });
+    document.addEventListener('visibilitychange', () => B.length && moving() && wake()); addEventListener('iz:motion', (e) => B.length && (e.detail ? wake() : settle()));
   }
 })();

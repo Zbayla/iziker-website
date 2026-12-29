@@ -17,6 +17,18 @@
       "allowed_sender_addresses": ["noreply@iziker.com"]
     }
   ],
+  // Contact messages wait here until they are emailed. Failed ones are retried every 30 minutes for about 10 hours
+  // (the free plan keeps a message for 24 hours), then moved to iziker-contact-failed.
+  "queues": {
+    "producers": [{ "binding": "CONTACT_QUEUE", "queue": "iziker-contact" }],
+    "consumers": [
+      { "queue": "iziker-contact", "max_batch_size": 10, "max_batch_timeout": 1, "max_retries": 20, "retry_delay": 1800, "dead_letter_queue": "iziker-contact-failed" }
+    ]
+  },
+  // Contact form: 5 messages a minute per visitor
+  "ratelimits": [{ "name": "CONTACT_LIMIT", "namespace_id": "7301", "simple": { "limit": 5, "period": 60 } }],
+  // Errors and timings in the dashboard, without a log line per visitor request
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
   "routes": [
     { "pattern": "iziker.com", "custom_domain": true },
     { "pattern": "www.iziker.com", "custom_domain": true }

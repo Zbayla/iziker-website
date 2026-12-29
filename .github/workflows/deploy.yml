@@ -1,5 +1,6 @@
 # Continuous Delivery: publishes to Cloudflare (https://iziker.com) after every merge into main.
-# Setup once: create a Cloudflare API token from the "Edit Cloudflare Workers" template (zone: iziker.com), then add the
+# Setup once: create a Cloudflare API token from the "Edit Cloudflare Workers" template (zone: iziker.com),
+# add the permission Account > Queues > Edit to it, then add the
 # repo secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.
 # Until both exist the deploy step is skipped with a warning and the live site stays as it is.
 # Rollback: `npx wrangler rollback`, or revert the bad merge with a new PR.
@@ -52,7 +53,10 @@ jobs:
           node-version: 22
       - name: Deploy to Cloudflare
         if: steps.creds.outputs.ok == 'true'
-        run: npx --yes wrangler@4 deploy
+        run: |
+          # the contact form's queue must exist before the first deploy
+          npx --yes wrangler@4 queues info iziker-contact >/dev/null 2>&1 || npx --yes wrangler@4 queues create iziker-contact
+          npx --yes wrangler@4 deploy
       - name: Smoke test
         if: steps.creds.outputs.ok == 'true'
         run: |

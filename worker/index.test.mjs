@@ -33,3 +33,29 @@ test('the honeypot swallows spam quietly', async () => {
 test('a mail failure is reported to the visitor', async () => {
   assert.equal((await send(good, { fail: true })).status, 502);
 });
+
+const post = (body, env, headers = {}) => worker.fetch(new Request('https://iziker.com/api/contact', { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) }), env);
+test('with a queue the visitor does not wait for the email', async () => {
+  const waiting = []; let mails = 0;
+  const r = await post(good, { EMAIL: { send: async () => { mails++; } }, CONTACT_QUEUE: { send: async (m) => { waiting.push(m); } } });
+  assert.equal(r.status, 200);
+  assert.equal(mails, 0);
+  assert.equal(waiting[0].email, 'anna@example.com');
+});
+test('if the queue is down the message is emailed directly', async () => {
+  const sent = [];
+  const r = await post(good, { EMAIL: { send: async (m) => { sent.push(m); } }, CONTACT_QUEUE: { send: async () => { throw new Error('over quota'); } } });
+  assert.equal(r.status, 200);
+  assert.equal(sent.length, 1);
+});
+test('the queue retries only the message that failed', async () => {
+  const log = [];
+  const msg = (name) => ({ body: { ...good, name }, ack: () => log.push(`${name} sent`), retry: () => log.push(`${name} retry`) });
+  await worker.queue({ messages: [msg('Anna'), msg('Bela')] }, { EMAIL: { send: async (m) => { if (m.replyTo.name === 'Bela') throw new Error('down'); } } });
+  assert.deepEqual(log.sort(), ['Anna sent', 'Bela retry']);
+});
+test('floods and oversized bodies are refused before any work', async () => {
+  const env = { EMAIL: { send: async () => assert.fail('must not send') }, CONTACT_LIMIT: { limit: async () => ({ success: false }) } };
+  assert.equal((await post(good, env)).status, 429);
+  assert.equal((await post(good, env, { 'content-length': '70000' })).status, 413);
+});
