@@ -1,0 +1,27 @@
+# iziker
+
+> Studio in Budapest, Hungary, run by Zakaria Bayla. It makes brands, motion websites, workflow automation and business systems for small businesses. Works in English and French.
+
+## Services
+- [Workflow automation](https://iziker.com/services/workflow-automation/): We automate replies, reminders, invoices and reports for small businesses in Budapest and across Europe. From €290 (105 900 Ft) per workflow.
+- [Motion websites](https://iziker.com/services/motion-websites/): Custom web design from a Budapest studio: animated websites that are fast on a phone, in English, French or Hungarian. From €890 (325 000 Ft).
+- [Branding](https://iziker.com/services/branding/): Logo design and brand identity from a Budapest studio: colours, typefaces, templates and a short guide. From €490 (179 000 Ft) per identity.
+- [Business systems](https://iziker.com/services/business-systems/): Custom internal apps for orders, bookings, stock and clients, built around how your team works. From €1,490 (545 000 Ft) per system.
+- [Google Business and SEO](https://iziker.com/services/google-business-seo/): We create your Google Business profile, check your website with an SEO audit and choose your keywords. From €149 (54 900 Ft) per business.
+- [Restaurant websites](https://iziker.com/services/restaurant-websites/): Websites for restaurants, bars and cafés with a photo menu, table booking and reminders. Designed in Budapest, from €890 (325 000 Ft).
+
+## Prices
+- [Prices](https://iziker.com/plans/): packages, single services and extras
+- [Prices as text](https://iziker.com/pricing.md)
+
+## Work
+- [African Spoon](https://iziker.com/work/african-spoon/): Restaurant, Budapest. In preview with the owner.
+- [Zoldyck GSM](https://iziker.com/work/zoldyck-gsm/): Phone repair, Budapest. Live website.
+- [Libanez Food Beirut](https://iziker.com/work/beirut/): Fast food, Timișoara. In preview with the owner.
+- [Gym](https://iziker.com/work/gym/): Strength and conditioning, Budapest. Studio project.
+- [WaveTech](https://iziker.com/work/wavetech/): Energy and security, Casablanca. Live website.
+
+## Studio
+- [About](https://iziker.com/about/)
+- [Apps: Restobar and Bookings](https://iziker.com/apps/)
+- [Contact](https://iziker.com/contact/): hello@iziker.com
