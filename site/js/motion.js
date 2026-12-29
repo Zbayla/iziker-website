@@ -116,7 +116,7 @@
   $$('.tile.big').forEach((t) => t.addEventListener('pointerenter', () => { if (!moving()) return; const r = t.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; ring(x, y, r.width * 2); setTimeout(() => ring(x, y, r.width * 2.4), 130); }));
 
   /* page change: bands with the name of the next page run in here, boot.js lets them run out on that page */
-  const NAMES = { '/services/': 'Services', '/work/': 'Work', '/plans/': 'Prices', '/apps/': 'Apps', '/about/': 'About', '/contact/': 'Contact', '/impresszum/': 'Impresszum', '/privacy/': 'Privacy', '/cookies/': 'Cookies' };
+  const NAMES = { '/services/': 'Services', '/services/workflow-automation/': 'Automation', '/services/motion-websites/': 'Websites', '/services/branding/': 'Branding', '/services/business-systems/': 'Systems', '/services/google-business-seo/': 'Google', '/services/restaurant-websites/': 'Restaurants', '/work/': 'Work', '/plans/': 'Prices', '/apps/': 'Apps', '/about/': 'About', '/contact/': 'Contact', '/impresszum/': 'Impresszum', '/privacy/': 'Privacy', '/cookies/': 'Cookies' };
   if ('enter' in root.dataset) setTimeout(() => delete root.dataset.enter, 1500);
   document.addEventListener('click', (e) => {
     const a = e.target.closest?.('a[href]');

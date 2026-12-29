@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SERVICE_PAGES } from './service-pages.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 // changes by itself when any css/js changes, so those files can be cached for long and still update at once
@@ -21,6 +22,9 @@ const P = {
   booking: ['€190', '69 900 Ft'], small: ['€90', '32 900 Ft'],
 };
 const px = (k) => `<span class="px"><b class="eur">${P[k][0]}</b><b class="huf">${P[k][1].replace(/ /g, '&nbsp;')}</b></span>`;
+// {starter} in a text: in the page as both currencies with the switch, in titles and data as plain text
+const fill = (t, f = (k) => `${P[k][0]} (${P[k][1]})`) => t.replace(/\{(\w+)\}/g, (_, k) => { if (!P[k]) throw new Error(`Unknown price {${k}}`); return f(k); });
+const eur = (k) => P[k][0].replace(/[^\d]/g, '');
 const curSwitch = `<div class="cur" role="group" aria-label="Currency"><button type="button" data-cur="eur" aria-pressed="true">Euro</button><button type="button" data-cur="huf" aria-pressed="false">Forint</button></div>`;
 
 /* ---------- services ---------- */
@@ -50,15 +54,15 @@ const PLANS = [
 
 /* ---------- portfolio ---------- */
 const WORK = [
-  { s: 'african-spoon', i: 'africanspoon', t: 'African Spoon', c: 'Restaurant', p: 'Budapest', u: 'https://africanspoon.iziker.com', st: 'In preview with the owner', bg: '#E2A02B', ink: '#21130C',
+  { s: 'african-spoon', sv: ['/services/restaurant-websites/', '/services/motion-websites/'], i: 'africanspoon', t: 'African Spoon', c: 'Restaurant', p: 'Budapest', u: 'https://africanspoon.iziker.com', st: 'In preview with the owner', bg: '#E2A02B', ink: '#21130C',
     d: 'African home cooking, told through a map.', b: 'Every country on the continent assembles as you scroll, each with a dish of its own. The signature bowl comes apart in 3D to show what goes into it, and a wooden spoon carries you from the menu to the bowl builder.', w: ['Interactive map of Africa', '3D signature bowl', 'Build-your-own bowl', 'Footer that reacts to the cursor'] },
-  { s: 'zoldyck-gsm', i: 'zoldyck', t: 'Zoldyck GSM', c: 'Phone repair', p: 'Budapest', u: 'https://zoldykgsm.iziker.com', st: 'Live website', bg: '#F6E94B', ink: '#17171B',
+  { s: 'zoldyck-gsm', sv: ['/services/business-systems/', '/services/branding/'], i: 'zoldyck', t: 'Zoldyck GSM', c: 'Phone repair', p: 'Budapest', u: 'https://zoldykgsm.iziker.com', st: 'Live website', bg: '#F6E94B', ink: '#17171B',
     d: 'Phone repair with a quote in three taps.', b: 'Visitors pick the phone, the problem and the time, and the request is written for them. Behind the site, the shops get a staff inbox for messages, phone stock, prices and opening hours.', w: ['Brand identity', 'Hungarian and English', 'Repair request builder', 'Staff inbox and stock system'] },
-  { s: 'beirut', i: 'beirut', t: 'Libanez Food Beirut', c: 'Fast food', p: 'Timișoara', u: 'https://beirut.iziker.com', st: 'In preview with the owner', bg: '#C8141F', ink: '#FFFFFF',
+  { s: 'beirut', sv: ['/services/restaurant-websites/', '/services/branding/'], i: 'beirut', t: 'Libanez Food Beirut', c: 'Fast food', p: 'Timișoara', u: 'https://beirut.iziker.com', st: 'In preview with the owner', bg: '#C8141F', ink: '#FFFFFF',
     d: 'Shawarma you can almost smell.', b: 'A photo menu that leads with the food. Romanian first with an English switch, live opening status, and one tap to directions. The cedar and the red check paper run through every section.', w: ['Brand kit with cedar logo', 'Romanian and English', 'Photo menu', 'Live opening hours'] },
-  { s: 'gym', i: 'gym', t: 'Gym', c: 'Strength and conditioning', p: 'Budapest', u: 'https://zbayla.github.io/iziker-sample-gym/', st: 'Studio project', bg: '#C8FF2E', ink: '#0B0B0B',
+  { s: 'gym', sv: ['/services/motion-websites/'], i: 'gym', t: 'Gym', c: 'Strength and conditioning', p: 'Budapest', u: 'https://zbayla.github.io/iziker-sample-gym/', st: 'Studio project', bg: '#C8FF2E', ink: '#0B0B0B',
     d: 'A timetable with a pulse.', b: 'The next class counts down in the header. Days, coaches and free spots update in the timetable, and a free trial is always one tap away.', w: ['Live class countdown', 'Timetable with free spots', 'Monthly and yearly prices'] },
-  { s: 'wavetech', i: 'wavetech', t: 'WaveTech', c: 'Energy and security', p: 'Casablanca', u: 'https://wavetech.iziker.com', st: 'Live website', bg: '#7CC8FA', ink: '#071B3A', one: 1,
+  { s: 'wavetech', sv: ['/services/motion-websites/'], i: 'wavetech', t: 'WaveTech', c: 'Energy and security', p: 'Casablanca', u: 'https://wavetech.iziker.com', st: 'Live website', bg: '#7CC8FA', ink: '#071B3A', one: 1,
     d: 'A current that runs through the whole page.', b: 'Scooters, lithium batteries and cameras explained with moving circuits and a battery that charges as you scroll. The phone version is its own app-like design with a tab bar.', w: ['French with Arabic accents', 'Separate phone version', 'WhatsApp diagnosis request'] },
 ];
 
@@ -86,8 +90,18 @@ const browser = (src, alt, eager, sizes = CARD_B) => `<span class="browser"><spa
 const checks = (l) => `<ul class="checks">${l.map((x) => `<li>${check}${x}</li>`).join('')}</ul>`;
 
 /* ---------- layout ---------- */
+// facts for search engines (schema.org). Only what the pages themselves say.
+const SITE = 'https://iziker.com', STUDIO_ID = `${SITE}/#studio`;
+const graph = (path, ld, crumb) => {
+  const g = [...ld];
+  if (crumb) g.push({ '@type': 'BreadcrumbList', itemListElement: [['Home', '/'], ...crumb].map(([name, p], i) => ({ '@type': 'ListItem', position: i + 1, name, item: SITE + p })) });
+  return g.length ? `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': g }).replace(/</g, '\\u003c')}</script>\n` : '';
+};
+const pageOf = (id) => SERVICE_PAGES.find((p) => p.id === id && !p.plan)?.path; // the page of a service, when it has one
+const linkOf = (id) => pageOf(id) || `/services/#${id}`;
 const NAV = [['/services/', 'Services'], ['/work/', 'Work'], ['/plans/', 'Prices'], ['/apps/', 'Apps'], ['/about/', 'About']];
-function page(path, { title, desc, body, cls = '', dark = false, js = [], noindex = false, ld = '' }) {
+function page(path, { title, desc, body, cls = '', dark = false, js = [], noindex = false, ld = [], crumb }) {
+  if (title.length > 62 || desc.length > 165) throw new Error(`${path}: title ${title.length}/62, description ${desc.length}/165 characters, Google would cut it`);
   const url = 'https://iziker.com' + path;
   const html = `<!DOCTYPE html>
 <html lang="en">
@@ -115,7 +129,7 @@ ${noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" hr
 <link rel="preload" href="/fonts/dmsans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/site.css?v=${V}">
 <script src="/js/boot.js?v=${V}"></script>
-${ld}</head>
+${graph(path, ld, crumb)}</head>
 <body class="${cls}${dark ? ' dark-top' : ''}">
 <a class="skip" href="#main">Skip to content</a>
 <div class="cover" aria-hidden="true">${`<i>${'<b></b><u></u>'.repeat(6)}<b></b>${''}</i>`.repeat(5)}</div>
@@ -146,7 +160,7 @@ function footer() {
 <div class="pile"><canvas data-pile aria-hidden="true"></canvas><p class="pile-tip" aria-hidden="true">Grab one and throw it. Tap to switch it on.</p></div>
 <div class="wrap foot-cols">
 <div><h3>Studio</h3><ul>${NAV.map(([h, t]) => `<li><a href="${h}">${t}</a></li>`).join('')}<li><a href="/contact/">Contact</a></li></ul></div>
-<div><h3>Services</h3><ul>${CORE.concat(STUDIO).map((s) => `<li><a href="/services/#${s.id}">${s.t}</a></li>`).join('')}</ul></div>
+<div><h3>Services</h3><ul>${CORE.concat(STUDIO).map((s) => `<li><a href="${linkOf(s.id)}">${s.t}</a></li>`).join('')}<li><a href="/services/restaurant-websites/">Restaurant websites</a></li></ul></div>
 <div><h3>Apps</h3><ul><li><a href="https://restobar.iziker.com">Restobar</a></li><li><a href="https://bookings.iziker.com">Bookings</a></li></ul></div>
 <div><h3>Write to us</h3><p><a class="mail" href="mailto:hello@iziker.com">hello@iziker.com</a></p><p>Budapest, Hungary<br><span data-clock></span></p></div>
 </div>
@@ -182,36 +196,55 @@ const demo = {
 
 /* ---------- pages ---------- */
 page('/', {
-  title: 'iziker | Branding, automation, motion websites and systems',
-  desc: 'iziker is a Budapest studio. We build brands, automated workflows, motion websites and the systems behind them, for small businesses in Hungary and across Europe.',
+  title: 'iziker | Web design and automation studio in Budapest',
+  desc: 'Budapest studio for motion websites, workflow automation, branding and business systems. Clear prices in euro and forint for small businesses.',
   dark: true, cls: 'home', js: ['wall', 'portfolio', 'systems'],
-  ld: `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'ProfessionalService', name: 'iziker', url: 'https://iziker.com/', email: 'hello@iziker.com', image: 'https://iziker.com/og-iziker.png', founder: { '@type': 'Person', name: 'Zakaria Bayla' }, address: { '@type': 'PostalAddress', addressLocality: 'Budapest', addressCountry: 'HU' }, makesOffer: CORE.concat(STUDIO).map((s) => ({ '@type': 'Offer', itemOffered: { '@type': 'Service', name: s.t, description: s.d } })) })}</script>\n`,
+  ld: [
+    { '@type': 'ProfessionalService', '@id': STUDIO_ID, name: 'iziker', url: `${SITE}/`, email: 'hello@iziker.com', logo: `${SITE}/android-chrome-512x512.png`, image: `${SITE}/og-iziker.png`, description: 'Budapest studio for branding, workflow automation, motion websites and business systems.', founder: { '@type': 'Person', name: 'Zakaria Bayla' }, address: { '@type': 'PostalAddress', addressLocality: 'Budapest', addressCountry: 'HU' }, areaServed: ['Budapest', 'Hungary', 'Europe'], knowsLanguage: ['en', 'fr'], priceRange: `From ${P.small[0]}`, makesOffer: CORE.concat(STUDIO).map((x) => ({ '@type': 'Offer', url: SITE + linkOf(x.id), itemOffered: { '@type': 'Service', name: x.t, description: x.d } })) },
+    { '@type': 'WebSite', '@id': `${SITE}/#website`, url: `${SITE}/`, name: 'iziker', inLanguage: 'en', publisher: { '@id': STUDIO_ID } },
+  ],
   body: `<div class="hero-bed"><section class="hero" data-hero><canvas data-wall aria-hidden="true"></canvas>
 <div class="wrap hero-in"><h1><span class="vh">We switch on brands, websites, workflows and systems.</span><span aria-hidden="true">We switch on<br><span class="rot" data-rot><span>brands.</span></span></span></h1>
-<p>iziker is a Budapest studio for branding and design, workflow automation, motion websites and the systems behind them.</p>
+<p>iziker is a Budapest studio for branding, web design, workflow automation and the systems behind them.</p>
 <div class="row"><a class="btn btn-gold" href="/contact/">Start a project ${arrow}</a><a class="btn btn-line" href="/work/">See the work</a></div></div></section></div>
 ${banner([['Branding', 'Automation', 'Motion websites', 'Systems'], ['Design', 'Replies', 'Reminders', 'Invoices', 'SEO']])}
 <section class="core" data-fx="wave" style="--fx:#F4F2EE" aria-labelledby="core-h"><div class="wrap core-head"><h2 id="core-h" data-rise>Four things we do best.</h2><p>Start with one. They are built to connect, so the next one is easier.</p></div>
-${CORE.map((s) => `<article class="panel panel-${s.id}"><div class="wrap panel-in"><div class="panel-t"><h3>${s.t}</h3><p>${s.d}</p>${checks(s.list)}<p class="from">From ${px(s.price)} ${s.unit}</p><a class="more" href="/services/#${s.id}">More about ${s.t.toLowerCase()} ${arrow}</a></div>${demo[s.id]}</div></article>`).join('\n')}
+${CORE.map((s) => `<article class="panel panel-${s.id}"><div class="wrap panel-in"><div class="panel-t"><h3>${s.t}</h3><p>${s.d}</p>${checks(s.list)}<p class="from">From ${px(s.price)} ${s.unit}</p><a class="more" href="${linkOf(s.id)}">More about ${s.t.toLowerCase()} ${arrow}</a></div>${demo[s.id]}</div></article>`).join('\n')}
 </section>
 <section class="folio" data-fx="slats" style="--fx:#1D45E0">${folio('<h2 data-rise>Websites we made.</h2>', `<a class="btn btn-line" href="/work/">See all the work ${arrow}</a>`)}</section>
 <section class="reel" data-fx="zoom"><div class="wrap reel-in"><figure class="reel-v" data-reel><video src="${filmUrl('showreel')}" poster="/films/showreel.jpg" width="720" height="1280" muted loop playsinline preload="none" aria-label="iziker showreel: the studio’s services and projects in 38 seconds"></video><div class="reel-c"><button type="button" data-play>Pause</button><button type="button" data-sound aria-pressed="false">Sound on</button></div></figure>
-<div><h2 data-rise>Or start with one piece.</h2><p class="lead">Order a single automation, a design or your Google profile on its own.</p><ul class="rows">${STUDIO.map((s) => `<li><a href="/services/#${s.id}"><span><b>${s.t}</b><small>${s.d}</small></span><span class="rows-p">From ${px(s.price)}<small>${s.unit}</small></span></a></li>`).join('')}</ul></div></div></section>
+<div><h2 data-rise>Or start with one piece.</h2><p class="lead">Order a single automation, a design or your Google profile on its own.</p><ul class="rows">${STUDIO.map((s) => `<li><a href="${linkOf(s.id)}"><span><b>${s.t}</b><small>${s.d}</small></span><span class="rows-p">From ${px(s.price)}<small>${s.unit}</small></span></a></li>`).join('')}</ul></div></div></section>
 <section class="prices" data-fx="wave" style="--fx:#F4F2EE"><div class="wrap"><div class="head"><h2 data-rise>Clear prices, in writing.</h2>${curSwitch}</div>${planCards()}<p class="note">Prices exclude VAT where it applies. <a href="/plans/">See every price</a></p></div></section>
 <section class="side" data-fx="rail"><div class="wrap side-in"><div><h2>Also from iziker</h2><p>Two apps of our own, and booking tools we can add to any website.</p></div><div class="side-apps"><a href="/apps/#restobar">${tile()}<span><b>Restobar</b><small>Orders and tables for bars and restaurants</small></span></a><a href="/apps/#bookings">${tile()}<span><b>Bookings</b><small>Appointments linked to your own website</small></span></a></div><ul class="chips">${EXTRAS.map(([t]) => `<li><a href="/services/#extras">${t}</a></li>`).join('')}</ul></div></section>`,
 });
 
-const svc = (s) => `<article class="svc" id="${s.id}"><h3>${s.t}</h3><div><p class="lead">${s.d}</p>${checks(s.list)}</div><div class="svc-p"><p>From ${px(s.price)}<small>${s.unit}</small></p><a class="btn" href="/contact/?plan=${s.id}">Ask about this</a></div></article>`;
+const svc = (s) => `<article class="svc" id="${s.id}"><h3>${s.t}</h3><div><p class="lead">${s.d}</p>${checks(s.list)}${pageOf(s.id) ? `<a class="more" href="${pageOf(s.id)}">More about ${s.id === 'google' ? s.t : s.t.toLowerCase()} ${arrow}</a>` : ''}</div><div class="svc-p"><p>From ${px(s.price)}<small>${s.unit}</small></p><a class="btn" href="/contact/?plan=${s.id}">Ask about this</a></div></article>`;
 page('/services/', {
-  title: 'Services | iziker', desc: 'Branding, workflow automation, motion websites and business systems, plus automatic messages and paperwork, graphic design, and Google Business and SEO. With starting prices in euro and forint.',
+  title: 'Automation, web design and branding services | iziker', desc: 'Workflow automation, motion websites, branding and business systems for small businesses, plus graphic design and Google Business. With starting prices.', crumb: [['Services', '/services/']],
   body: `<section class="wrap intro"><h1 data-rise>What we can switch on for you.</h1><div class="intro-r"><p>Four main services, four that support them, and small booking tools you can add at any time.</p>${curSwitch}</div></section>
-<section class="wrap svc-g" data-fx="rail"><h2>Main services</h2>${CORE.map(svc).join('')}</section>
+<section class="wrap svc-g" data-fx="rail"><h2>Main services</h2>${CORE.map(svc).join('')}<p class="note">Do you run a restaurant, bar or café? See <a href="/services/restaurant-websites/">restaurant websites</a>.</p></section>
 <section class="svc-dark" data-fx="slats" style="--fx:#F4F2EE"><div class="wrap svc-g"><h2>Studio services</h2>${STUDIO.map(svc).join('')}</div></section>
 <section class="wrap svc-g" id="extras" data-fx="stairs" style="--fx:#0B0B0B"><h2>Booking tools and small extras</h2><p class="lead">Add these to a website we build, or to the one you already have.</p><ul class="rows">${EXTRAS.map(([t, d, p]) => `<li><div><span><b>${t}</b><small>${d}</small></span><span class="rows-p">From ${px(p)}</span></div></li>`).join('')}<li><a href="/apps/"><span><b>Restobar and Bookings</b><small>Our own apps, in early access. Priced per venue.</small></span><span class="rows-p">See the apps ${arrow}</span></a></li></ul></section>`,
 });
 
+for (const s of SERVICE_PAGES) {
+  const say = (t) => fill(t, px), ask = `/contact/?plan=${s.plan || s.id}`, base = CORE.concat(STUDIO).find((x) => x.id === s.id);
+  const other = (p) => { const o = SERVICE_PAGES.find((x) => x.path === p); return o ? [p, o.name, fill(o.desc).split(/(?<=\.) /)[0]] : [p, 'Restobar and Bookings', 'Our own apps for restaurants and for appointments, in early access.']; };
+  page(s.path, {
+    title: s.title, desc: fill(s.desc), js: s.panel && s.id === 'systems' ? ['systems'] : [], crumb: [['Services', '/services/'], [s.name, s.path]],
+    ld: [{ '@type': 'Service', '@id': `${SITE}${s.path}#service`, name: s.name, serviceType: s.name, description: s.lead, url: SITE + s.path, areaServed: ['Budapest', 'Hungary', 'Europe'], provider: { '@type': 'ProfessionalService', '@id': STUDIO_ID, name: 'iziker', url: `${SITE}/`, address: { '@type': 'PostalAddress', addressLocality: 'Budapest', addressCountry: 'HU' } }, offers: { '@type': 'Offer', url: SITE + s.path, priceSpecification: { '@type': 'PriceSpecification', minPrice: eur(s.price), priceCurrency: 'EUR', valueAddedTaxIncluded: false } } }],
+    body: `<section class="wrap intro"><nav class="crumb" aria-label="Breadcrumb"><a href="/services/">Services</a><span aria-current="page">${s.name}</span></nav><h1 data-rise>${s.h1}</h1><div class="intro-r"><p>${s.lead}</p><div class="intro-p"><p class="from">From ${px(s.price)} ${s.unit}</p>${curSwitch}<a class="btn btn-gold" href="${ask}">Start a project ${arrow}</a></div></div></section>
+${s.panel ? `<section class="core core-one"><article class="panel panel-${s.id}"><div class="wrap panel-in"><div class="panel-t"><h2>${s.panel}</h2><p>${base.d}</p>${checks(base.list)}</div>${demo[s.id]}</div></article></section>` : ''}
+<section class="wrap svc-g"><h2 data-rise>${s.listH}</h2><p class="lead">${s.listP}</p><ul class="rows">${s.list.map(([t, d]) => `<li><div><span><b>${t}</b><small>${say(d)}</small></span></div></li>`).join('')}</ul></section>
+<section class="svc-dark" data-fx="slats" style="--fx:#F4F2EE"><div class="wrap svc-g"><h2>How it goes</h2><ol class="steps">${s.steps.map(([t, d]) => `<li><b>${t}</b><span>${d}</span></li>`).join('')}</ol></div></section>
+${s.work ? `<section class="wrap svc-w"><h2 data-rise>${s.work.length > 1 ? 'Examples from our work' : 'An example from our work'}</h2><div class="cards">${s.work.map((k) => workCard(WORK.find((w) => w.s === k))).join('')}</div></section>` : ''}
+<section class="wrap faq faq-s"><h2 data-rise>${s.faqH}</h2><div>${s.faq.map(([q, a], i) => `<details${i ? '' : ' open'}><summary>${q}${sw}</summary><p>${say(a)}</p></details>`).join('')}</div></section>
+<section class="wrap svc-g svc-more"><h2>Works well with</h2><ul class="rows">${s.more.map(other).map(([p, t, d]) => `<li><a href="${p}" data-name="${t}"><span><b>${t}</b><small>${d}</small></span><span class="rows-p">${arrow}</span></a></li>`).join('')}</ul></section>`,
+  });
+}
+
 page('/work/', {
-  title: 'Work | iziker', desc: 'Websites designed and built by iziker: restaurants, a phone repair shop, a gym and more. Real screenshots and links.',
+  title: 'Web design portfolio: restaurants, shops, gym | iziker', desc: 'Websites designed and built by iziker in Budapest: two restaurants, a phone repair shop, an energy company and a gym concept. Real screenshots and links.', crumb: [['Work', '/work/']],
   dark: true, js: ['portfolio'],
   body: `<section class="folio folio-top">${folio('<h1 data-rise>Websites we designed and built.</h1><p class="lead">Every picture is a real page, and the one in front plays. Turn the ball, or choose a name.</p>')}</section>
 ${WORK.map(strip).join('\n')}`,
@@ -220,32 +253,33 @@ ${WORK.map(strip).join('\n')}`,
 WORK.forEach((w, i) => {
   const n = WORK[(i + 1) % WORK.length];
   page(`/work/${w.s}/`, {
-    title: `${w.t}, ${w.c.toLowerCase()} website | iziker`, desc: `${w.d} A ${w.c.toLowerCase()} website designed and built by iziker.`, cls: 'case',
+    title: `${w.t}: ${w.c.toLowerCase()} website | iziker`, desc: `${w.d} ${w.st === 'Studio project' ? `A ${w.c.toLowerCase()} website, designed and built by iziker as a studio project.` : `See the ${w.c.toLowerCase()} website iziker designed and built for ${w.t} in ${w.p}.`}`, cls: 'case', crumb: [['Work', '/work/'], [w.t, `/work/${w.s}/`]],
+    ld: [{ '@type': 'CreativeWork', name: `${w.t} website`, description: w.b, url: `${SITE}/work/${w.s}/`, image: `${SITE}/img/work/${w.i}-1.webp`, creator: { '@id': STUDIO_ID, '@type': 'ProfessionalService', name: 'iziker', url: `${SITE}/` } }],
     body: `<section class="case-top" style="--bg:${w.bg};--ink:${w.ink}"><div class="wrap"><h1 data-rise>${w.t}</h1><div class="case-r"><p>${w.d}</p><a class="btn" href="${w.u}" target="_blank" rel="noopener">Visit the website ${arrow}</a></div><div class="case-hero">${film(w, 1, `${w.t}, opening screen`, 1, '92vw')}${phone(`/img/work/${w.i}-m.webp`, `${w.t} on a phone`, '', '(max-width:860px) 24vw, 17vw')}</div></div></section>
-<section class="wrap case-txt" data-fx="stairs" style="--fx:${w.bg}"><p class="lead">${w.b}</p><dl><div><dt>Type</dt><dd>${w.c}</dd></div><div><dt>Place</dt><dd>${w.p}</dd></div><div><dt>Status</dt><dd>${w.st}</dd></div></dl><div><h2>What we made</h2>${checks(w.w)}</div></section>
+<section class="wrap case-txt" data-fx="stairs" style="--fx:${w.bg}"><p class="lead">${w.b}</p><dl><div><dt>Type</dt><dd>${w.c}</dd></div><div><dt>Place</dt><dd>${w.p}</dd></div><div><dt>Status</dt><dd>${w.st}</dd></div></dl><div><h2>What we made</h2>${checks(w.w)}<p class="note">Need something similar? See ${w.sv.map((p) => SERVICE_PAGES.find((x) => x.path === p)).map((x) => `<a href="${x.path}">${x.name.toLowerCase()}</a>`).join(' and ')}.</p></div></section>
 <section class="wrap case-shots" data-fx="rail">${browser(`/img/work/${w.i}-2.webp`, `${w.t}, a section further down the page`, 0, '(max-width:860px) 92vw, 66vw')}${w.one ? '' : phone(`/img/work/${w.i}-m2.webp`, `${w.t}, further down on a phone`, '', '300px')}${browser(`/img/work/${w.i}-3.webp`, `${w.t}, another section of the page`, 0, '(max-width:860px) 92vw, 84vw')}</section>
 <section class="wrap case-next" data-fx="pills"><h2>Next project</h2>${workCard(n)}</section>`,
   });
 });
 
 page('/plans/', {
-  title: 'Prices | iziker', desc: 'Website packages from €890 (325 000 Ft), branding from €490, automation from €290 per workflow. Clear prices in euro and forint.',
+  title: 'Website, branding and automation prices | iziker', desc: fill('What a website costs in Budapest: packages from {starter}, branding from {brand}, automation from {auto} per workflow.'), crumb: [['Prices', '/plans/']],
   body: `<section class="wrap intro"><h1 data-rise>Prices you can plan with.</h1><div class="intro-r"><p>Pick a package, or order a single service. You always get a written proposal before anything is billed.</p>${curSwitch}</div></section>
 <section class="wrap" data-fx="pills"><h2 class="vh">Packages</h2>${planCards()}<p class="note">Pay the monthly plan a year ahead and two months are free. Add a full brand identity to any package for ${px('brandWith')} instead of ${px('brand')}. Prices exclude VAT where it applies.</p></section>
-<section class="svc-dark" data-fx="slats" style="--fx:#F4F2EE"><div class="wrap svc-g"><h2>Single services</h2><ul class="rows">${CORE.concat(STUDIO).map((s) => `<li><a href="/services/#${s.id}"><span><b>${s.t}</b><small>${s.d}</small></span><span class="rows-p">From ${px(s.price)}<small>${s.unit}</small></span></a></li>`).join('')}</ul><h2>Extras</h2><ul class="rows">${EXTRAS.map(([t, d, p]) => `<li><div><span><b>${t}</b><small>${d}</small></span><span class="rows-p">From ${px(p)}</span></div></li>`).join('')}</ul></div></section>
+<section class="svc-dark" data-fx="slats" style="--fx:#F4F2EE"><div class="wrap svc-g"><h2>Single services</h2><ul class="rows">${CORE.concat(STUDIO).map((s) => `<li><a href="${linkOf(s.id)}"><span><b>${s.t}</b><small>${s.d}</small></span><span class="rows-p">From ${px(s.price)}<small>${s.unit}</small></span></a></li>`).join('')}</ul><h2>Extras</h2><ul class="rows">${EXTRAS.map(([t, d, p]) => `<li><div><span><b>${t}</b><small>${d}</small></span><span class="rows-p">From ${px(p)}</span></div></li>`).join('')}</ul></div></section>
 <section class="wrap faq" data-fx="stairs" style="--fx:#0B0B0B"><h2 data-rise>Before you ask.</h2><div>${FAQ.map(([q, a]) => `<details><summary>${q}${sw}</summary><p>${a}</p></details>`).join('')}</div></section>`,
 });
 
 const app = (id, t, url, d, list, shots, film) => `<section class="app" id="${id}" data-fx="${id === 'restobar' ? 'pills' : 'rail'}"><div class="wrap app-in"><div><h2>${t}</h2><p class="lead">${d}</p>${checks(list)}<div class="row"><a class="btn btn-gold" href="/contact/?plan=${id}">Ask for a demo</a><a class="btn btn-line" href="${url}">Sign in</a></div></div><div class="app-ph">${shots.map(([s, a]) => phone(`/shots/${s}.webp`, a)).join('')}</div><figure class="app-film"><video src="/films/${id}.mp4" poster="/films/${id}.jpg" width="1280" height="720" controls muted playsinline preload="none" aria-label="${film}"></video><figcaption>${t} in 25 seconds. Real screens with sample data, no sound.</figcaption></figure></div></section>`;
 page('/apps/', {
-  title: 'Restobar and Bookings, apps by iziker', desc: 'Two apps by iziker, in early access. Restobar keeps a bar or restaurant team connected on every order. Bookings manages appointments from your own website.',
+  title: 'Restaurant order app and booking app | iziker', desc: 'Restobar shows every order to waiters, bar and kitchen. Bookings takes appointments from your own website. Two apps by iziker, in early access.', crumb: [['Apps', '/apps/']],
   body: `<section class="wrap intro"><h1 data-rise>Two apps of our own.</h1><div class="intro-r"><p>We build systems for clients, and we run two ourselves. Both work in the browser on a phone, a tablet or a laptop. They are in early access and priced per venue.</p></div></section>
 ${app('restobar', 'Restobar', 'https://restobar.iziker.com', 'For bars and restaurants. Waiters, bar and kitchen see every order in one place, so nobody shouts across the room.', ['A live map of your room with each table’s status', 'Orders go straight to the kitchen and bar, and ring until picked up', 'Split payments, with tips for one person or the team', 'Reservations and shifts next to the floor', 'Staff sign in with a PIN'], [['rb-floor', 'Restobar floor plan'], ['rb-order', 'Restobar order screen'], ['rb-ring', 'Restobar new order alert']], 'Restobar: a table orders, the kitchen marks it ready, the bill is paid by card')}
 ${app('bookings', 'Bookings', 'https://bookings.iziker.com', 'For salons, spas, guesthouses and anyone who sells time. Guests book from your own website, and the follow-ups go out by themselves.', ['Requests from your own site, with no marketplace in between', 'Services, chairs, rooms and guides set up your way', 'Confirmation, reminder and thank-you note', 'Your business inbox inside the app', 'Templates for salons, guesthouses and spas'], [['bk-home', 'Bookings day calendar'], ['bk-email', 'Bookings inbox'], ['bk-thread', 'Bookings message thread']], 'Bookings: a client books Saturday, it is confirmed, and the reminder goes out the day before')}`,
 });
 
 page('/about/', {
-  title: 'About | iziker', desc: 'iziker is the Budapest studio of Zakaria Bayla: branding, motion websites, workflow automation and systems for small businesses.',
+  title: 'About iziker, a small studio in Budapest', desc: 'iziker is the Budapest studio of Zakaria Bayla: branding, motion websites, workflow automation and systems for small businesses.', crumb: [['About', '/about/']],
   body: `<section class="wrap intro"><h1 data-rise>A small studio that builds the whole thing.</h1></section>
 <section class="wrap about" data-fx="pills"><div class="about-t"><p class="lead">A good-looking website is only half the job. The name on the door, the site, the reply to a new client and the way the day is run should all feel like one business.</p><p>That is why Zakaria Bayla started iziker in Budapest: one studio that makes the brand, moves it on screen, and builds the automation and systems that keep it running.</p><p>The studio works in English and French, makes sites in Hungarian, and can set Arabic right to left.</p><a class="btn btn-gold" href="/contact/">Start a project ${arrow}</a></div><div class="about-m">${tile('big')}</div></section>
 <section class="svc-dark" data-fx="slats" style="--fx:#F4F2EE"><div class="wrap svc-g"><h2>How we work</h2><ol class="steps"><li><b>Talk</b><span>A short call about your business, what you need and what you don’t.</span></li><li><b>Proposal</b><span>Scope, price and dates in writing. Nothing is billed before you accept.</span></li><li><b>Design and build</b><span>You see the real thing in a browser early, and comment on it as it grows.</span></li><li><b>Launch and care</b><span>We publish it, watch it, and keep improving it with you.</span></li></ol></div></section>
@@ -254,7 +288,7 @@ page('/about/', {
 
 const opt = (v, t) => `<option value="${v}">${t}</option>`;
 page('/contact/', {
-  title: 'Contact | iziker', desc: 'Tell iziker what you want to build: a brand, a motion website, an automation or a system. Write to hello@iziker.com or use the form.',
+  title: 'Contact iziker, web and automation studio in Budapest', crumb: [['Contact', '/contact/']], desc: 'Tell iziker what you want to build: a brand, a motion website, an automation or a system. Write to hello@iziker.com or use the form.',
   body: `<section class="wrap contact"><div><h1 data-rise>Tell us what to switch on.</h1><p class="lead">A few lines are enough. You get a reply from Zakaria, who will build it.</p><p>Prefer email? <a class="mail" href="mailto:hello@iziker.com">hello@iziker.com</a></p></div>
 <form data-contact novalidate method="post" action="/api/contact"><div class="hp" aria-hidden="true"><label>Company<input name="company" tabindex="-1" autocomplete="off"></label></div>
 <div class="f"><label for="name">Your name</label><input id="name" name="name" autocomplete="name" required></div>
@@ -270,6 +304,43 @@ for (const [k, t, d] of [['impresszum', 'Impresszum', 'Legal notice for iziker.c
 
 page('/404.html', { title: 'Page not found | iziker', desc: 'This page is switched off.', noindex: true, body: `<section class="wrap lost"><h1>This page is switched off.</h1><p class="lead">The address may have changed. The rest of the site is on.</p><div class="row"><a class="btn btn-gold" href="/">Go to the home page</a><a class="btn btn-line" href="/work/">See the work</a></div></section>` });
 
-const urls = ['/', '/services/', '/work/', ...WORK.map((w) => `/work/${w.s}/`), '/plans/', '/apps/', '/about/', '/contact/', '/impresszum/', '/privacy/', '/cookies/'];
+const urls = ['/', '/services/', ...SERVICE_PAGES.map((s) => s.path), '/work/', ...WORK.map((w) => `/work/${w.s}/`), '/plans/', '/apps/', '/about/', '/contact/', '/impresszum/', '/privacy/', '/cookies/'];
 writeFileSync(join(ROOT, 'site/sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>https://iziker.com${u}</loc></url>`).join('\n')}\n</urlset>\n`);
+
+/* ---------- the same facts as plain text, for assistants that read a site for someone ---------- */
+const both = (k) => P[k].join(' or ');
+writeFileSync(join(ROOT, 'site/pricing.md'), `# iziker prices
+
+Studio in Budapest, Hungary. Prices exclude VAT where it applies. A written proposal comes before any payment.
+
+## Packages
+${PLANS.map((p) => `\n### ${p.t}\n- Price: ${both(p.k)}, then ${both(p.k + 'M')} a month\n- For: ${p.d}\n${p.list.map((x) => `- ${x}`).join('\n')}`).join('\n')}
+
+## Single services (starting prices)
+${CORE.concat(STUDIO).map((s) => `- ${s.t}: from ${both(s.price)} ${s.unit}`).join('\n')}
+
+## Extras (starting prices)
+${EXTRAS.map(([t, , k]) => `- ${t}: from ${both(k)}`).join('\n')}
+
+Contact: hello@iziker.com or ${SITE}/contact/
+`);
+writeFileSync(join(ROOT, 'site/llms.txt'), `# iziker
+
+> Studio in Budapest, Hungary, run by Zakaria Bayla. It makes brands, motion websites, workflow automation and business systems for small businesses. Works in English and French.
+
+## Services
+${SERVICE_PAGES.map((s) => `- [${s.name}](${SITE}${s.path}): ${fill(s.desc)}`).join('\n')}
+
+## Prices
+- [Prices](${SITE}/plans/): packages, single services and extras
+- [Prices as text](${SITE}/pricing.md)
+
+## Work
+${WORK.map((w) => `- [${w.t}](${SITE}/work/${w.s}/): ${w.c}, ${w.p}. ${w.st}.`).join('\n')}
+
+## Studio
+- [About](${SITE}/about/)
+- [Apps: Restobar and Bookings](${SITE}/apps/)
+- [Contact](${SITE}/contact/): hello@iziker.com
+`);
 console.log(`built ${urls.length + 1} pages`);
